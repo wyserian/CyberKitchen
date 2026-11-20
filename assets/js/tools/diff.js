@@ -5,8 +5,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
-
   // LCS diff of two token arrays -> [{t:-1|0|1, v}]
   function diffTokens(a, b) {
     var n = a.length, m = b.length;
@@ -86,10 +84,10 @@
       outP.ta.value = out;
     }
     function doShare() { CK.share('diff', { a: aP.ta.value, b: bP.ta.value, g: granSel.value, v: viewSel.value }); }
-    function doReset() { aP.ta.value = ''; bP.ta.value = ''; outP.ta.value = ''; granSel.value = 'line'; viewSel.value = 'inline'; ctx.toast('Reset complete', 'success'); }
+    function doReset() { aP.ta.value = ''; bP.ta.value = ''; outP.ta.value = ''; granSel.value = 'line'; viewSel.value = 'inline'; }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); aP.ta.value = st.a || ''; bP.ta.value = st.b || ''; granSel.value = st.g || 'line'; viewSel.value = st.v || 'inline'; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { aP.ta.value = st.a || ''; bP.ta.value = st.b || ''; granSel.value = st.g || 'line'; viewSel.value = st.v || 'inline'; } catch (e) { } }
     run();
   });
 })();

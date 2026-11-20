@@ -7,7 +7,7 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec, toHex = CK.toHex, hexToBytes = CK.hexToBytes, unb64 = CK.unb64, b64 = CK.b64, randomSecret = CK.randomSecret;
+  var toHex = CK.toHex, hexToBytes = CK.hexToBytes, unb64 = CK.unb64, b64 = CK.b64, randomSecret = CK.randomSecret;
   var concat = CK.cat;
   function webBytes(algo, b) { return crypto.subtle.digest(algo, b).then(function (h) { return new Uint8Array(h); }); }
   function P(hex) { return Promise.resolve(hexToBytes(hex)); }
@@ -114,8 +114,8 @@
     var keyInput = el('input', { class: 'inp', type: 'text', placeholder: 'HMAC key' });
     var keyFmt = ui.select([['utf8', 'UTF-8'], ['hex', 'Hexadecimal'], ['base64', 'Base64']], null, 'utf8');
     var keyGen = ui.iconBtn(CK.ui.IC.shuffle, 'Random', genKey);
-    var keyWrap = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
-    keyInput.style.flex = '1'; keyInput.style.minWidth = '0'; keyFmt.style.width = 'auto'; keyWrap.appendChild(keyInput); keyWrap.appendChild(keyFmt); keyWrap.appendChild(keyGen);
+    var keyWrap = el('div', { class: 'inp-row' });
+    keyWrap.appendChild(keyInput); keyWrap.appendChild(keyFmt); keyWrap.appendChild(keyGen);
     ui.linkFormat(keyInput, keyFmt);
     var keyField = ui.field('Key', keyWrap); keyField.style.display = 'none';
     hmacWrap.appendChild(keyField);
@@ -148,9 +148,7 @@
     io.appendChild(inP.panel); io.appendChild(outP.panel);
     root.appendChild(io);
 
-    function clearVerify() { outP.ta.classList.remove('verify-match', 'verify-fail'); inP.ta.classList.remove('verify-match', 'verify-fail'); }
-    inP.ta.addEventListener('input', clearVerify);
-    outP.ta.addEventListener('input', clearVerify);
+    function clearVerify() { CK.clearVerify(outP.ta, inP.ta); }
 
     function select(id) {
       var a = get(id); if (!a) return; current = id; syncSelects(id); syncKey();
@@ -169,7 +167,7 @@
     function doHash() {
       var bytes; try { bytes = inputBytes(); } catch (e) { ctx.toast(e.message, 'error'); return; }
       if (!bytes) { ctx.toast('Input is empty', 'warn'); return; }
-      return digest(bytes).then(function (hx) { outP.ta.value = fmtHex(hx, outFmt.value); clearVerify(); ctx.toast('Hashed (' + get(current).label + (get(current).hmac !== false && hmacCb.checked && keyInput.value ? ' HMAC' : '') + ')', 'success'); })
+      return digest(bytes).then(function (hx) { outP.ta.value = fmtHex(hx, outFmt.value); ctx.toast('Hashed (' + get(current).label + (get(current).hmac !== false && hmacCb.checked && keyInput.value ? ' HMAC' : '') + ')', 'success'); })
         .catch(function (e) { ctx.toast(e.message, 'error'); });
     }
     function doVerify() {
@@ -191,12 +189,12 @@
       if (id) { select(id); ctx.toast('Guessed ' + get(id).label + ' (' + len + ' bytes, best-effort)', 'success'); }
       else ctx.toast('Could not detect the hash length', 'warn');
     }
-    function doSwap() { inP.ta.value = outP.ta.value; outP.ta.value = ''; clearVerify(); ctx.toast('Output moved to input', 'success'); }
+    function doSwap() { ui.swap(inP, outP); }
     function doShare() { var st = { a: current, inf: inFmt.value, outf: outFmt.value, hm: hmacCb.checked ? 1 : 0, kf: keyFmt.value, k: keyInput.value, in: inP.ta.value, out: outP.ta.value }; CK.share('hash', st, { k: 'HMAC key' }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; keyInput.value = ''; hmacCb.checked = false; keyField.style.display = 'none'; inFmt.value = 'utf8'; outFmt.value = 'hex'; keyFmt.value = 'utf8'; clearVerify(); select('sha256'); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; keyInput.value = ''; hmacCb.checked = false; keyField.style.display = 'none'; inFmt.value = 'utf8'; outFmt.value = 'hex'; keyFmt.value = 'utf8'; clearVerify(); select('sha256'); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); if (st.a) current = st.a; inFmt.value = st.inf || 'utf8'; outFmt.value = st.outf || 'hex'; keyFmt.value = st.kf || 'utf8'; keyInput.value = st.k || ''; hmacCb.checked = !!st.hm; keyField.style.display = hmacCb.checked ? '' : 'none'; inP.ta.value = st.in || ''; outP.ta.value = st.out || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { if (st.a) current = st.a; inFmt.value = st.inf || 'utf8'; outFmt.value = st.outf || 'hex'; keyFmt.value = st.kf || 'utf8'; keyInput.value = st.k || ''; hmacCb.checked = !!st.hm; keyField.style.display = hmacCb.checked ? '' : 'none'; inP.ta.value = st.in || ''; outP.ta.value = st.out || ''; } catch (e) { } }
     select(current);
   });
 })();

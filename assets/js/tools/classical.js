@@ -4,7 +4,7 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec, toHex = CK.toHex, hexToBytes = CK.hexToBytes;
+  var toHex = CK.toHex, hexToBytes = CK.hexToBytes;
   var E = new TextEncoder(), D = new TextDecoder();
   function s2b(s) { return E.encode(s); }
   function b2s(b) { return D.decode(b); }
@@ -163,9 +163,7 @@
     io.appendChild(inP.panel); io.appendChild(outP.panel);
     root.appendChild(io);
 
-    function clearVerify() { outP.ta.classList.remove('verify-match', 'verify-fail'); inP.ta.classList.remove('verify-match', 'verify-fail'); }
-    inP.ta.addEventListener('input', clearVerify);
-    outP.ta.addEventListener('input', clearVerify);
+    function clearVerify() { CK.clearVerify(outP.ta, inP.ta); }
 
     function params() { return { key: keyInput.value, num: parseInt(numInput.value, 10) || 0 }; }
     function select(id) {
@@ -176,9 +174,9 @@
       if (c.num) { numField.querySelector('label').textContent = c.num; if (c.numDef != null && !numInput.dataset.touched) numInput.value = c.numDef; }
     }
     numInput.addEventListener('input', function () { numInput.dataset.touched = '1'; });
-    function doEncrypt() { try { var c = get(current); if (!inP.ta.value) throw new Error('Input is empty'); outP.ta.value = c.enc(inP.ta.value, params()); clearVerify(); ctx.toast(c.label + ' enciphered', 'success'); } catch (e) { ctx.toast(e.message, 'error'); } }
-    function doDecrypt() { try { var c = get(current); if (!inP.ta.value) throw new Error('Input is empty'); outP.ta.value = c.dec(inP.ta.value, params()); clearVerify(); ctx.toast(c.label + ' deciphered', 'success'); } catch (e) { ctx.toast(e.message, 'error'); } }
-    function doSwap() { inP.ta.value = outP.ta.value; outP.ta.value = ''; clearVerify(); ctx.toast('Output moved to input', 'success'); }
+    function doEncrypt() { try { var c = get(current); if (!inP.ta.value) throw new Error('Input is empty'); outP.ta.value = c.enc(inP.ta.value, params()); ctx.toast(c.label + ' enciphered', 'success'); } catch (e) { ctx.toast(e.message, 'error'); } }
+    function doDecrypt() { try { var c = get(current); if (!inP.ta.value) throw new Error('Input is empty'); outP.ta.value = c.dec(inP.ta.value, params()); ctx.toast(c.label + ' deciphered', 'success'); } catch (e) { ctx.toast(e.message, 'error'); } }
+    function doSwap() { ui.swap(inP, outP); }
     function doVerify() {
       clearVerify();
       var c = get(current), a = inP.ta.value, b = outP.ta.value;
@@ -203,10 +201,10 @@
       else ctx.toast('Could not detect a cipher (best-effort)', 'warn');
     }
     function doShare() { var st = { c: current, k: keyInput.value, n: numInput.value, in: inP.ta.value, out: outP.ta.value }; CK.share('classical', st); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; keyInput.value = ''; numInput.value = '3'; delete numInput.dataset.touched; clearVerify(); select('caesar'); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; keyInput.value = ''; numInput.value = '3'; delete numInput.dataset.touched; clearVerify(); select('caesar'); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); if (st.c) current = st.c; if (st.k != null) keyInput.value = st.k; if (st.n != null) { numInput.value = st.n; numInput.dataset.touched = '1'; } if (st.in != null) inP.ta.value = st.in; if (st.out != null) outP.ta.value = st.out; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { if (st.c) current = st.c; if (st.k != null) keyInput.value = st.k; if (st.n != null) { numInput.value = st.n; numInput.dataset.touched = '1'; } if (st.in != null) inP.ta.value = st.in; if (st.out != null) outP.ta.value = st.out; } catch (e) { } }
     select(current);
   });
 })();

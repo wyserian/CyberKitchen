@@ -8,7 +8,7 @@
 */
 (function () {
   'use strict';
-  var later = CK.later, toHex = CK.toHex, hexToBytes = CK.hexToBytes, unb64 = CK.unb64, b64 = CK.b64, b64uDec = CK.b64uDec;
+  var later = CK.later, toHex = CK.toHex, hexToBytes = CK.hexToBytes, unb64 = CK.unb64, b64 = CK.b64;
 
   // Group primes as hex, derived from pi (MODP) and e (FFDHE) by the RFC formulas and checked to be safe primes
   var P = {
@@ -84,8 +84,7 @@
     var fmtSel = ui.select([['hex', 'Hexadecimal'], ['base64', 'Base64']], function () { reformat(); }, 'hex');
     function keyBox(labelText, place) {
       var ta = el('input', { class: 'inp', type: 'text', placeholder: place });
-      ta.style.flex = '1'; ta.style.minWidth = '0';
-      var wrap = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
+      var wrap = el('div', { class: 'inp-row' });
       wrap.appendChild(ta);
       wrap.appendChild(ui.iconBtn(CK.ui.IC.shuffle, 'Generate keypair', doGenerate));
       return { box: ui.field(labelText, wrap), ta: ta };
@@ -110,9 +109,7 @@
     // The first button reads Derive (Diffie-Hellman) or Encapsulate (KEM); Ctrl+Enter always runs it
     var prims = [].filter.call(inP.panel.querySelectorAll('.panel-hdr button'), function (b) { return /\bprim\b/.test(b.className); });
 
-    function clearVerify() { outP.ta.classList.remove('verify-match', 'verify-fail'); inP.ta.classList.remove('verify-match', 'verify-fail'); }
-    inP.ta.addEventListener('input', clearVerify);
-    outP.ta.addEventListener('input', clearVerify);
+    function clearVerify() { CK.clearVerify(outP.ta, inP.ta); }
 
     function text(b) { return fmtSel.value === 'base64' ? b64(b) : toHex(b); }
     function bytes(t, what) {
@@ -192,10 +189,10 @@
       ctx.toast('Detected ' + get(current).label + ' (' + b.length + '-byte ' + (usePub ? 'public' : 'private') + ' key' + (hit.length > 1 ? '; same size: ' + hit.filter(function (a) { return a.id !== current; }).map(function (a) { return a.label; }).join(', ') : '') + ')', 'success');
     }
     function doShare() { CK.share('keyx', { a: current, f: fmtSel.value, pk: privIn.value, pub: pubIn.value, in: inP.ta.value }, { pk: 'private key' }); }
-    function doReset() { privIn.value = ''; pubIn.value = ''; inP.ta.value = ''; outP.ta.value = ''; fmtSel.value = 'hex'; clearVerify(); select('x25519'); ctx.toast('Reset complete', 'success'); }
+    function doReset() { privIn.value = ''; pubIn.value = ''; inP.ta.value = ''; outP.ta.value = ''; fmtSel.value = 'hex'; clearVerify(); select('x25519'); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); if (get(st.a)) current = st.a; fmtSel.value = st.f || 'hex'; privIn.value = st.pk || ''; pubIn.value = st.pub || ''; inP.ta.value = st.in || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { if (get(st.a)) current = st.a; fmtSel.value = st.f || 'hex'; privIn.value = st.pk || ''; pubIn.value = st.pub || ''; inP.ta.value = st.in || ''; } catch (e) { } }
     select(current);
   });
 })();

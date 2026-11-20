@@ -6,7 +6,7 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec, toHex = CK.toHex, hexToBytes = CK.hexToBytes, unb64 = CK.unb64, b64 = CK.b64, pem = CK.pem, unpem = CK.unpem;
+  var toHex = CK.toHex, hexToBytes = CK.hexToBytes, unb64 = CK.unb64, b64 = CK.b64, pem = CK.pem, unpem = CK.unpem;
   var DEC = new TextDecoder();
 
   var detectFmt = CK.detectFmt, fmtByteLen = CK.fmtByteLen, fmtLabelOf = CK.fmtLabel;
@@ -39,8 +39,7 @@
     var ctFmt = ui.select([['base64', 'Base64'], ['hex', 'Hexadecimal']], null, 'base64');
     function keyBox(labelText) {
       var ta = el('input', { class: 'inp', type: 'text', placeholder: labelText + ' (PEM)' });
-      ta.style.flex = '1';
-      var wrap = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
+      var wrap = el('div', { class: 'inp-row' });
       wrap.appendChild(ta);
       wrap.appendChild(ui.iconBtn(CK.ui.IC.shuffle, 'Generate keypair', function () { doGenerate(); }));
       return { box: ui.field(labelText, wrap), ta: ta };
@@ -62,9 +61,7 @@
     io.appendChild(inP.panel); io.appendChild(outP.panel);
     root.appendChild(io);
 
-    function clearVerify() { outP.ta.classList.remove('verify-match', 'verify-fail'); inP.ta.classList.remove('verify-match', 'verify-fail'); }
-    inP.ta.addEventListener('input', clearVerify);
-    outP.ta.addEventListener('input', clearVerify);
+    function clearVerify() { CK.clearVerify(outP.ta, inP.ta); }
 
     function alg() { return { name: 'RSA-OAEP', hash: hash }; }
     function updateSel() { ui.setSel(strip, 'RSA-' + bits, hash, 'RSA-OAEP with ' + hash); }
@@ -87,7 +84,7 @@
       var pt, spki; try { pt = ptBytes(); spki = unpem(pub.ta.value); } catch (e) { ctx.toast(e.message, 'error'); return; }
       return crypto.subtle.importKey('spki', spki, alg(), false, ['encrypt'])
         .then(function (key) { return crypto.subtle.encrypt(alg(), key, pt); })
-        .then(function (ct) { outP.ta.value = ctFmt.value === 'hex' ? toHex(ct) : b64(ct); clearVerify(); ctx.toast('Encrypted', 'success'); })
+        .then(function (ct) { outP.ta.value = ctFmt.value === 'hex' ? toHex(ct) : b64(ct); ctx.toast('Encrypted', 'success'); })
         .catch(function (e) {
           var hl = { 'SHA-1': 20, 'SHA-256': 32, 'SHA-384': 48, 'SHA-512': 64 }[hash], max = bits / 8 - 2 * hl - 2;
           if (/too long|too large|Operation/i.test(e.name + e.message)) ctx.toast('Message too long for RSA-OAEP (max ' + max + ' bytes at ' + bits + '-bit / ' + hash + ')', 'error');
@@ -100,7 +97,7 @@
       var bytes; try { bytes = ctBytes(inP.ta.value); } catch (e) { ctx.toast('Invalid ciphertext', 'error'); return; }
       return importPriv()
         .then(function (key) { return crypto.subtle.decrypt(alg(), key, bytes); })
-        .then(function (pt) { outP.ta.value = fromPt(pt); clearVerify(); ctx.toast('Decrypted', 'success'); })
+        .then(function (pt) { outP.ta.value = fromPt(pt); ctx.toast('Decrypted', 'success'); })
         .catch(function () { ctx.toast('Decryption failed: wrong key, hash, or ciphertext', 'error'); });
     }
     function doVerify() {
@@ -129,12 +126,12 @@
       updateSel();
       ctx.toast('RSA · detected ' + fmtLabelOf(fmt) + ' input' + guessed, 'success');
     }
-    function doSwap() { inP.ta.value = outP.ta.value; outP.ta.value = ''; clearVerify(); ctx.toast('Output moved to input', 'success'); }
+    function doSwap() { ui.swap(inP, outP); }
     function doShare() { var st = { sz: bits, h: hash, cf: ctFmt.value, pf: ptFmt.value, pub: pub.ta.value, priv: priv.ta.value, in: inP.ta.value, out: outP.ta.value }; CK.share('rsa', st, { priv: 'private key' }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; pub.ta.value = ''; priv.ta.value = ''; bits = 2048; hash = 'SHA-256'; sizeSel.value = '2048'; hashSel.value = 'SHA-256'; ctFmt.value = 'base64'; ptFmt.value = 'utf8'; clearVerify(); updateSel(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; pub.ta.value = ''; priv.ta.value = ''; bits = 2048; hash = 'SHA-256'; sizeSel.value = '2048'; hashSel.value = 'SHA-256'; ctFmt.value = 'base64'; ptFmt.value = 'utf8'; clearVerify(); updateSel(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); bits = st.sz || 2048; hash = st.h || 'SHA-256'; sizeSel.value = '' + bits; hashSel.value = hash; ctFmt.value = st.cf || 'base64'; ptFmt.value = st.pf || 'utf8'; pub.ta.value = st.pub || ''; priv.ta.value = st.priv || ''; inP.ta.value = st.in || ''; outP.ta.value = st.out || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { bits = st.sz || 2048; hash = st.h || 'SHA-256'; sizeSel.value = '' + bits; hashSel.value = hash; ctFmt.value = st.cf || 'base64'; ptFmt.value = st.pf || 'utf8'; pub.ta.value = st.pub || ''; priv.ta.value = st.priv || ''; inP.ta.value = st.in || ''; outP.ta.value = st.out || ''; } catch (e) { } }
     updateSel();
   });
 })();

@@ -6,8 +6,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
-
   // Prefix / format signatures, checked first (most reliable)
   var PREFIX = [
     { re: /^\$2[abxy]?\$\d{2}\$[./A-Za-z0-9]{53}$/, names: ['bcrypt'] },
@@ -105,10 +103,10 @@
       outP.ta.value = out;
     }
     function doShare() { CK.share('hashid', { in: inP.ta.value }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); inP.ta.value = st.in || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { inP.ta.value = st.in || ''; } catch (e) { } }
     run();
   });
 })();

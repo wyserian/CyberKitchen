@@ -6,7 +6,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
   if (typeof qrcode !== 'undefined' && qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) {
     qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']; // encode input as UTF-8
   }
@@ -46,7 +45,7 @@
     var colR = el('div', { class: 'col2' });
 
     // Error correction level buttons
-    var eclBtns = {}, eclRow = el('div', { style: 'display:flex; gap:5px; align-items:center; flex-wrap:wrap;' });
+    var eclBtns = {}, eclRow = el('div', { class: 'chip-row' });
     LEVELS.forEach(function (v) { var b = el('button', { class: 'eb', title: 'Level ' + v }); b.textContent = v; b.addEventListener('click', function () { ecl = v; markEcl(); run(); }); eclBtns[v] = b; eclRow.appendChild(b); });
     colL.appendChild(ui.field('Error correction', eclRow));
 
@@ -100,10 +99,10 @@
       ctx.toast('PNG download started', 'success');
     }
     function doShare() { CK.share('qr', { in: inP.ta.value, e: ecl, fg: fgInput.value, bg: bgInput.value }); }
-    function doReset() { inP.ta.value = ''; box.innerHTML = ''; lastQR = null; lastSvg = ''; ecl = 'M'; fgInput.value = '#000000'; bgInput.value = '#ffffff'; markEcl(); run(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; box.innerHTML = ''; lastQR = null; lastSvg = ''; ecl = 'M'; fgInput.value = '#000000'; bgInput.value = '#ffffff'; markEcl(); run(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); inP.ta.value = st.in || ''; ecl = st.e || 'M'; fgInput.value = st.fg || '#000000'; bgInput.value = st.bg || '#ffffff'; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { inP.ta.value = st.in || ''; ecl = st.e || 'M'; fgInput.value = st.fg || '#000000'; bgInput.value = st.bg || '#ffffff'; } catch (e) { } }
     markEcl(); run();
   });
 })();

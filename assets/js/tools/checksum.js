@@ -87,7 +87,7 @@
     var file = null, bytes = null, digests = {}, busy = 0, shown = '';
 
     function algo() { return get(current); }
-    function clearVerify() { drop.classList.remove('verify-match', 'verify-fail'); outP.ta.classList.remove('verify-match', 'verify-fail'); }
+    function clearVerify() { CK.clearVerify(drop, outP.ta); }
     function showDrop(state) {
       drop.innerHTML = '';
       drop.appendChild(el('span', { html: iconSvg(file ? CK.ui.IC.file : I_UPLOAD, 26) }));
@@ -111,7 +111,7 @@
       if (!hx) return;
       var cur = outP.ta.value.trim();
       if (cur && cur !== shown) { doVerify(); return; }
-      shown = fmt(hx); outP.ta.value = shown; clearVerify();
+      shown = fmt(hx); outP.ta.value = shown;
     }
     // Digest the current file with each algorithm not yet cached
     function compute(ids) {
@@ -171,10 +171,9 @@
     }
     function doReset() {
       clearFile(); outP.ta.value = ''; current = 'sha256'; syncSelects(); outFmt.value = 'hex';
-      updateSel(); ctx.toast('Reset complete', 'success');
+      updateSel();
     }
 
-    outP.ta.addEventListener('input', clearVerify);
     picker.addEventListener('change', function () { load(picker.files[0]); });
     drop.addEventListener('click', function () { picker.click(); });
     drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picker.click(); } });

@@ -7,7 +7,7 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec, toHex = CK.toHex, rndBytes = CK.rndBytes, b64 = CK.b64;
+  var toHex = CK.toHex, rndBytes = CK.rndBytes, b64 = CK.b64;
   var ENC = new TextEncoder();
   function inputBytes(v, fmt) { return CK.textBytes(v || '', fmt); }
 
@@ -62,8 +62,7 @@
     var saltInput = el('input', { class: 'inp', type: 'text', placeholder: 'Salt' });
     var saltFmt = ui.select([['base64', 'Base64'], ['hex', 'Hexadecimal'], ['utf8', 'UTF-8']], null, 'base64');
     var saltGen = ui.iconBtn(CK.ui.IC.shuffle, 'Random', function () { saltInput.value = saltFmt.value === 'hex' ? toHex(rndBytes(16)) : saltFmt.value === 'utf8' ? toHex(rndBytes(16)) : b64(rndBytes(16)); if (saltFmt.value === 'utf8') saltFmt.value = 'hex'; });
-    var saltRow = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
-    saltInput.style.flex = '1'; saltInput.style.minWidth = '0'; saltFmt.style.width = 'auto';
+    var saltRow = el('div', { class: 'inp-row' });
     saltRow.appendChild(saltInput); saltRow.appendChild(saltFmt); saltRow.appendChild(saltGen);
     ui.linkFormat(saltInput, saltFmt);
     saltWrap.appendChild(ui.field('Salt', saltRow));
@@ -71,7 +70,7 @@
 
     // Iterations (PBKDF2) directly below Salt
     var iters = 310000;
-    var iterBtns = {}, iterRow = el('div', { style: 'display:flex; gap:5px; align-items:center; flex-wrap:wrap;' });
+    var iterBtns = {}, iterRow = el('div', { class: 'chip-row' });
     ITERS.forEach(function (v) { var b = el('button', { class: 'eb' }); b.textContent = (v / 1000) + 'k'; b.addEventListener('click', function () { iters = v; iterCustom.value = ''; markIters(); updateSel(); }); iterBtns[v] = b; iterRow.appendChild(b); });
     var iterCustom = el('input', { class: 'inp sm', type: 'number', min: '1', placeholder: 'Custom' });
     iterCustom.addEventListener('input', function () { if (iterCustom.value !== '') { var n = +iterCustom.value; if (n >= 1) iters = n; } markIters(); updateSel(); });
@@ -104,9 +103,7 @@
     root.appendChild(io);
     CK.attachStrength(inP);
 
-    function clearVerify() { inP.ta.classList.remove('verify-match', 'verify-fail'); outP.ta.classList.remove('verify-match', 'verify-fail'); }
-    inP.ta.addEventListener('input', clearVerify);
-    outP.ta.addEventListener('input', clearVerify);
+    function clearVerify() { CK.clearVerify(inP.ta, outP.ta); }
 
     function markIters() { ITERS.forEach(function (v) { iterBtns[v].classList.toggle('active', iters === v && iterCustom.value === ''); }); }
     function applyAlgo() { var sc = algo === 'scrypt', hk = algo === 'hkdf'; hashField.style.display = sc ? 'none' : ''; iterField.style.display = sc || hk ? 'none' : ''; scWrap.style.display = sc ? '' : 'none'; infoField.style.display = hk ? '' : 'none'; }
@@ -140,7 +137,7 @@
     }
     function doDerive() {
       var t0 = performance.now();
-      return derive().then(function (b) { outP.ta.value = fmtOut(b); clearVerify(); ctx.toast('Derived in ' + Math.round(performance.now() - t0) + ' ms', 'success'); })
+      return derive().then(function (b) { outP.ta.value = fmtOut(b); ctx.toast('Derived in ' + Math.round(performance.now() - t0) + ' ms', 'success'); })
         .catch(function (e) { ctx.toast(e.message, 'error'); });
     }
     function doVerify() {
@@ -154,10 +151,10 @@
       }).catch(function (e) { ctx.toast(e.message, 'error'); });
     }
     function doShare() { CK.share('kdf', { a: algo, it: iters, h: hashSel.value, N: nSel.value, r: rInput.value, p: pInput.value, sf: saltFmt.value, salt: saltInput.value, dk: lenInput.value, of: outFmt.value, inf: infoInput.value }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; algo = 'pbkdf2'; algoSel.value = 'pbkdf2'; iters = 310000; iterCustom.value = ''; hashSel.value = 'SHA-256'; nSel.value = '14'; rInput.value = '8'; pInput.value = '1'; saltInput.value = ''; infoInput.value = ''; saltFmt.value = 'base64'; lenInput.value = '32'; outFmt.value = 'hex'; applyAlgo(); markIters(); updateSel(); clearVerify(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; algo = 'pbkdf2'; algoSel.value = 'pbkdf2'; iters = 310000; iterCustom.value = ''; hashSel.value = 'SHA-256'; nSel.value = '14'; rInput.value = '8'; pInput.value = '1'; saltInput.value = ''; infoInput.value = ''; saltFmt.value = 'base64'; lenInput.value = '32'; outFmt.value = 'hex'; applyAlgo(); markIters(); updateSel(); clearVerify(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); algo = st.a || 'pbkdf2'; algoSel.value = algo; iters = st.it || 310000; if (ITERS.indexOf(iters) < 0) iterCustom.value = iters; hashSel.value = st.h || 'SHA-256'; nSel.value = st.N || '14'; rInput.value = st.r || '8'; pInput.value = st.p || '1'; saltFmt.value = st.sf || 'base64'; saltInput.value = st.salt || ''; lenInput.value = st.dk || '32'; infoInput.value = st.inf || ''; outFmt.value = st.of || 'hex'; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { algo = st.a || 'pbkdf2'; algoSel.value = algo; iters = st.it || 310000; if (ITERS.indexOf(iters) < 0) iterCustom.value = iters; hashSel.value = st.h || 'SHA-256'; nSel.value = st.N || '14'; rInput.value = st.r || '8'; pInput.value = st.p || '1'; saltFmt.value = st.sf || 'base64'; saltInput.value = st.salt || ''; lenInput.value = st.dk || '32'; infoInput.value = st.inf || ''; outFmt.value = st.of || 'hex'; } catch (e) { } }
     if (!saltInput.value) saltInput.value = b64(rndBytes(16));
     applyAlgo(); markIters(); updateSel();
   });

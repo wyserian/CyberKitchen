@@ -1,7 +1,8 @@
 /*
    ui.js - shared UI builders for CyberKitchen tools
-   Composes the standard tool layout (head, config strip, picker, I/O panels)
-   from the design-system classes in dashboard.css. Depends on core.js (CK).
+   Composes the standard tool layout (head, config strip, picker, I/O panels with Format,
+   copy, paste, clear and download) from the design-system classes in dashboard.css.
+   Depends on core.js (CK).
 */
 CK.ui = (function () {
   'use strict';
@@ -228,6 +229,7 @@ CK.ui = (function () {
       for (var j = 0; j < primBtns.length; j++) primBtns[j].disabled = busy || (!cfg.readonly && empty);
     }
     function updateCount() {
+      if (ta._vfGroup) CK.clearVerify.apply(null, ta._vfGroup); // the verified content changed
       var n = ta.value.length;
       count.textContent = n.toLocaleString() + (n === 1 ? ' char' : ' chars');
       applyGate();
@@ -248,6 +250,9 @@ CK.ui = (function () {
     updateCount();
     return { panel: panel, ta: ta, onContent: function (fn) { contentSubs.push(fn); } };
   }
+
+  // Swap: the output becomes the new input
+  function swap(inP, outP) { inP.ta.value = outP.ta.value; outP.ta.value = ''; CK.toast('Output moved to input', 'success'); }
 
   function ioRow(oneCol) { return el('div', { class: 'io' + (oneCol ? ' io-1col' : '') }); }
 
@@ -320,7 +325,7 @@ CK.ui = (function () {
   return {
     IC: IC, head: head, iconBtn: iconBtn,
     selStrip: selStrip, setSel: setSel, picker: picker,
-    textPanel: textPanel, ioRow: ioRow, configPanel: configPanel, field: field,
+    textPanel: textPanel, swap: swap, ioRow: ioRow, configPanel: configPanel, field: field,
     select: select, grouped: grouped, linkFormat: linkFormat, formatText: formatText, toggle: toggle
   };
 })();

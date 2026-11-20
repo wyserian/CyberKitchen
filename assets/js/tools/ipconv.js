@@ -6,8 +6,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
-
   var ipStr = CK.ipStr;
   function parseDotted(s) {
     var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s.trim());
@@ -81,10 +79,10 @@
       ].join('\n');
     }
     function doShare() { CK.share('ipconv', { in: inP.ta.value, f: fmtSel.value }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; fmtSel.value = 'auto'; run(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; fmtSel.value = 'auto'; run(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); fmtSel.value = st.f || 'auto'; inP.ta.value = st.in || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { fmtSel.value = st.f || 'auto'; inP.ta.value = st.in || ''; } catch (e) { } }
     run();
   });
 })();

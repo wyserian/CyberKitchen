@@ -9,7 +9,7 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec, toHex = CK.toHex, hexToBytes = CK.hexToBytes, unb64 = CK.unb64, b64 = CK.b64, pem = CK.pem, unpem = CK.unpem;
+  var toHex = CK.toHex, hexToBytes = CK.hexToBytes, unb64 = CK.unb64, b64 = CK.b64, pem = CK.pem, unpem = CK.unpem;
 
   /* Minimal DER helpers */
   var cat = CK.cat, later = CK.later;
@@ -119,8 +119,7 @@
     var encSel = ui.select([['raw', 'Raw r||s (JOSE / Web Crypto)'], ['der', 'DER (OpenSSL)']], null, 'raw');
     function keyBox(labelText) {
       var ta = el('input', { class: 'inp', type: 'text' });
-      ta.style.flex = '1'; ta.style.minWidth = '0';
-      var wrap = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
+      var wrap = el('div', { class: 'inp-row' });
       wrap.appendChild(ta);
       wrap.appendChild(ui.iconBtn(CK.ui.IC.shuffle, 'Generate keypair', doGenerate));
       return { box: ui.field(labelText, wrap), ta: ta, name: labelText };
@@ -144,9 +143,7 @@
     io.appendChild(inP.panel); io.appendChild(outP.panel);
     root.appendChild(io);
 
-    function clearVerify() { outP.ta.classList.remove('verify-match', 'verify-fail'); inP.ta.classList.remove('verify-match', 'verify-fail'); }
-    inP.ta.addEventListener('input', clearVerify);
-    outP.ta.addEventListener('input', clearVerify);
+    function clearVerify() { CK.clearVerify(outP.ta, inP.ta); }
 
     function setAlgo(id) {
       algo = id; algoSel.value = id;
@@ -221,7 +218,7 @@
       var a = ALGS[algo];
       return signBytes(msg).then(function (b) {
         if (a.ec && encSel.value === 'der') b = rawToDer(b);
-        outP.ta.value = fmtSig(b); clearVerify();
+        outP.ta.value = fmtSig(b);
         ctx.toast('Signed with ' + a.label + (a.ec || a.rsa ? ' / ' + (a.nb ? 'SHA-256' : hashSel.value) : ''), 'success');
       }).catch(function (e) { ctx.toast(e.message, 'error'); });
     }
@@ -258,11 +255,9 @@
       })();
     }
     function doShare() { var st = { a: algo, h: hashSel.value, mf: msgFmt.value, sf: sigFmt.value, e: encSel.value, pub: pub.ta.value, priv: priv.ta.value, in: inP.ta.value, out: outP.ta.value }; CK.share('signature', st, { priv: 'private key' }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; pub.ta.value = ''; priv.ta.value = ''; msgFmt.value = 'utf8'; sigFmt.value = 'base64'; encSel.value = 'raw'; setAlgo('P-256'); clearVerify(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; pub.ta.value = ''; priv.ta.value = ''; msgFmt.value = 'utf8'; sigFmt.value = 'base64'; encSel.value = 'raw'; setAlgo('P-256'); clearVerify(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || ''), st = null;
-    if (m) { try { st = JSON.parse(b64uDec(m[1])); } catch (e) { } }
-    if (st) { if (ALGS[st.a]) algo = st.a; msgFmt.value = st.mf || 'utf8'; sigFmt.value = st.sf || 'base64'; encSel.value = st.e || 'raw'; pub.ta.value = st.pub || ''; priv.ta.value = st.priv || ''; inP.ta.value = st.in || ''; outP.ta.value = st.out || ''; }
+    var st = CK.sharedState();    if (st) { if (ALGS[st.a]) algo = st.a; msgFmt.value = st.mf || 'utf8'; sigFmt.value = st.sf || 'base64'; encSel.value = st.e || 'raw'; pub.ta.value = st.pub || ''; priv.ta.value = st.priv || ''; inP.ta.value = st.in || ''; outP.ta.value = st.out || ''; }
     setAlgo(algo);
     if (st && st.h && hashField.style.display !== 'none') { hashSel.value = st.h; updateSel(); }
   });

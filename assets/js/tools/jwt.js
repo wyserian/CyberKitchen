@@ -106,8 +106,7 @@
     var secretInput = el('input', { class: 'inp', type: 'text', placeholder: 'HMAC secret' });
     var secretFmt = ui.select([['utf8', 'UTF-8'], ['base64', 'Base64'], ['hex', 'Hexadecimal']], null, 'utf8');
     var secretGen = ui.iconBtn(CK.ui.IC.shuffle, 'Random', function () { secretInput.value = randomSecret(32, secretFmt.value); });
-    var secretWrap = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
-    secretInput.style.flex = '1'; secretInput.style.minWidth = '0'; secretFmt.style.width = 'auto';
+    var secretWrap = el('div', { class: 'inp-row' });
     secretWrap.appendChild(secretInput); secretWrap.appendChild(secretFmt); secretWrap.appendChild(secretGen);
     ui.linkFormat(secretInput, secretFmt);
     var secretField = ui.field('Secret', secretWrap);
@@ -116,8 +115,7 @@
     // Public / private keys (RS256, ES256, ES384, EdDSA)
     function keyBox(labelText) {
       var input = el('input', { class: 'inp', type: 'text', placeholder: labelText + ' (PEM or JWK)' });
-      input.style.flex = '1'; input.style.minWidth = '0';
-      var wrap = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
+      var wrap = el('div', { class: 'inp-row' });
       wrap.appendChild(input);
       return { field: ui.field(labelText, wrap), input: input, wrap: wrap };
     }
@@ -137,8 +135,7 @@
     io.appendChild(inP.panel); io.appendChild(outP.panel);
     root.appendChild(io);
 
-    function clearVerify() { inP.ta.classList.remove('verify-match', 'verify-fail'); outP.ta.classList.remove('verify-match', 'verify-fail'); }
-    outP.ta.addEventListener('input', clearVerify);
+    function clearVerify() { CK.clearVerify(inP.ta, outP.ta); }
 
     function keyState() { return { secret: secretInput.value, secretFmt: secretFmt.value, pub: pub.ta ? pub.ta.value : pub.input.value, priv: priv.input.value }; }
     // The keyBox exposes `.input`; alias `.ta` for RSA generation reuse
@@ -171,7 +168,7 @@
       } catch (e) { }
       // Keep the parsed parts so Swap can hand back clean, signable JSON instead of this text
       lastDecoded = header && typeof header === 'object' && payObj !== undefined ? { text: out, doc: pretty(header, payObj) } : null;
-      outP.ta.value = out; clearVerify(); ctx.toast('Decoded', 'success');
+      outP.ta.value = out; ctx.toast('Decoded', 'success');
     }
     var lastDecoded = null;
     // Output to input: a decoded view becomes { header, payload } JSON ready to Sign; a token moves as-is
@@ -193,7 +190,7 @@
       if (parsed !== null) {
         if (isEditDoc(parsed)) { ctx.toast('Already editable: change it, then Sign', 'warn'); return; }
         // Plain claims JSON: wrap it with a default header
-        inP.ta.value = pretty({ alg: algo, typ: 'JWT' }, parsed); clearVerify();
+        inP.ta.value = pretty({ alg: algo, typ: 'JWT' }, parsed);
         ctx.toast('Ready to edit: change header or payload, then Sign', 'success'); return;
       }
       var p = t.split('.'), header, payload;
@@ -202,7 +199,7 @@
       try { payload = JSON.parse(unb64uText(p[1])); } catch (e) { ctx.toast('Payload is not JSON, so it cannot be edited', 'error'); return; }
       if (!header || typeof header !== 'object' || Array.isArray(header)) { ctx.toast('Token header is not a JSON object', 'error'); return; }
       if (known(header.alg)) setAlgo(header.alg);
-      inP.ta.value = pretty(header, payload); clearVerify();
+      inP.ta.value = pretty(header, payload);
       ctx.toast('Ready to edit: change header or payload, then Sign', 'success');
     }
     // Start a new token from a template
@@ -229,9 +226,9 @@
         header = { alg: algo, typ: 'JWT' }; payloadObj = parsed;
       }
       var signingInput = b64uStr(JSON.stringify(header)) + '.' + b64uStr(JSON.stringify(payloadObj));
-      if (header.alg === 'none') { outP.ta.value = signingInput + '.'; clearVerify(); ctx.toast('Unsigned token (alg none)', 'warn'); return; }
+      if (header.alg === 'none') { outP.ta.value = signingInput + '.'; ctx.toast('Unsigned token (alg none)', 'warn'); return; }
       return sign(header.alg, signingInput, keyState()).then(function (sig) {
-        outP.ta.value = signingInput + '.' + sig; clearVerify(); ctx.toast('Signed with ' + header.alg, 'success');
+        outP.ta.value = signingInput + '.' + sig; ctx.toast('Signed with ' + header.alg, 'success');
       }).catch(function (e) { ctx.toast(e.message, 'error'); });
     }
     /* Verify, flashing both panels like the other tools.
@@ -273,10 +270,10 @@
         .catch(function (e) { ctx.toast('Key generation failed: ' + e.message, 'error'); });
     }
     function doShare() { CK.share('jwt', { a: algo, sf: secretFmt.value, sec: secretInput.value, in: inP.ta.value }, { sec: 'secret' }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; secretInput.value = ''; secretFmt.value = 'utf8'; pub.input.value = ''; priv.input.value = ''; algo = 'HS256'; algoSel.value = 'HS256'; applyAlgo(); updateSel(); clearVerify(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; secretInput.value = ''; secretFmt.value = 'utf8'; pub.input.value = ''; priv.input.value = ''; algo = 'HS256'; algoSel.value = 'HS256'; applyAlgo(); updateSel(); clearVerify(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); algo = st.a || 'HS256'; algoSel.value = algo; secretFmt.value = st.sf || 'utf8'; secretInput.value = st.sec || ''; inP.ta.value = st.in || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { algo = st.a || 'HS256'; algoSel.value = algo; secretFmt.value = st.sf || 'utf8'; secretInput.value = st.sec || ''; inP.ta.value = st.in || ''; } catch (e) { } }
     applyAlgo(); updateSel();
   });
 })();

@@ -7,7 +7,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
   var STD = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   var B32 = '0123456789ABCDEFGHIJKLMNOPQRSTUV';
   var B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -209,7 +208,7 @@
       }
       return '';
     }
-    function clearVerify() { outP.ta.classList.remove('verify-match', 'verify-fail'); inP.ta.classList.remove('verify-match', 'verify-fail'); }
+    function clearVerify() { CK.clearVerify(outP.ta, inP.ta); }
     function convert() {
       clearVerify();
       syncSide(inSide.selects, IN_GROUPS, from); syncSide(outSide.selects, OUT_GROUPS, outId);
@@ -249,10 +248,10 @@
       else ctx.toast('Could not detect the input type', 'warn');
     }
     function doShare() { CK.share('number', { i: from, o: outId, iw: inWidth, ow: outWidth, icb: inCustBase, ocb: outCustBase, v: inP.ta.value }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; from = 'dec'; outId = 'hex'; inWidth = 32; outWidth = 32; widthSelIn.value = '32'; widthSelOut.value = '32'; inCustBase = 3; outCustBase = 3; custInputIn.value = '3'; custInputOut.value = '3'; syncOpts(); convert(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; from = 'dec'; outId = 'hex'; inWidth = 32; outWidth = 32; widthSelIn.value = '32'; widthSelOut.value = '32'; inCustBase = 3; outCustBase = 3; custInputIn.value = '3'; custInputOut.value = '3'; syncOpts(); convert(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); if (st.i) from = st.i; if (st.o) outId = st.o; if (st.iw) { inWidth = st.iw; widthSelIn.value = '' + inWidth; } if (st.ow) { outWidth = st.ow; widthSelOut.value = '' + outWidth; } if (st.icb) { inCustBase = st.icb; custInputIn.value = inCustBase; } if (st.ocb) { outCustBase = st.ocb; custInputOut.value = outCustBase; } inP.ta.value = st.v || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { if (st.i) from = st.i; if (st.o) outId = st.o; if (st.iw) { inWidth = st.iw; widthSelIn.value = '' + inWidth; } if (st.ow) { outWidth = st.ow; widthSelOut.value = '' + outWidth; } if (st.icb) { inCustBase = st.icb; custInputIn.value = inCustBase; } if (st.ocb) { outCustBase = st.ocb; custInputOut.value = outCustBase; } inP.ta.value = st.v || ''; } catch (e) { } }
     syncOpts(); convert();
   });
 })();

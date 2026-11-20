@@ -6,7 +6,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
   var SETS = { lower: 'abcdefghijklmnopqrstuvwxyz', upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', digits: '0123456789', symbols: '!@#$%^&*()-_=+[]{};:,.<>?/' };
   var DEFAULT_SYMBOLS = '!@#$%^&*()-_=+[]{}|;:,.<>?';
   var SIMILAR = /[il1LoO0]/g;
@@ -207,10 +206,9 @@
     qtyInput.addEventListener('input', function () { qtyRange.value = qtyInput.value; generate(); });
     qtyInput.addEventListener('change', function () { qtyInput.value = qtyRange.value; });
 
-    var sm = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (sm) {
+    var st = CK.sharedState();
+    if (st) {
       try {
-        var st = JSON.parse(b64uDec(sm[1]));
         if (st.m) { mode = st.m; modePk.setActive(mode); }
         if (st.l) setLen(st.l);
         if (st.q) setQty(st.q);
@@ -238,7 +236,7 @@
       tAmbig.cb.checked = tSim.cb.checked = tNoRep.cb.checked = false; tGuar.cb.checked = true;
       symInput.value = DEFAULT_SYMBOLS;
       wordInput.value = ''; leetTog.cb.checked = false; anchorSel.value = 'random';
-      applyMode(); generate(); ctx.toast('Reset complete', 'success');
+      applyMode(); generate();
     }
   });
 })();

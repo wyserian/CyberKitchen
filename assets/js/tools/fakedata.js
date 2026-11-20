@@ -5,7 +5,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
   var randInt = CK.randInt;
   function pick(a) { return a[randInt(a.length)]; }
   function digits(n) { var s = ''; for (var i = 0; i < n; i++) s += randInt(10); return s; }
@@ -258,14 +257,14 @@
       else if (fmtSel.value === 'csv') ta.value = current + '\n' + vals.map(function (v) { return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join('\n');
       else ta.value = vals.join('\n');
     }
-    function doReset() { current = 'name'; setCount(5); fmtSel.value = 'plain'; updateDownloadName(); select('name'); generate(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { current = 'name'; setCount(5); fmtSel.value = 'plain'; updateDownloadName(); select('name'); generate(); }
     function doShare() { CK.share('fakedata', { t: current, c: +countInput.value, f: fmtSel.value }); }
 
     countRange.addEventListener('input', function () { countInput.value = countRange.value; generate(); });
     countInput.addEventListener('input', function () { countRange.value = countInput.value; generate(); });
     countInput.addEventListener('change', function () { if (+countInput.value <= 100) countInput.value = countRange.value; });
-    var sm = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (sm) { try { var st = JSON.parse(b64uDec(sm[1])); if (st.t && get(st.t)) current = st.t; if (st.c) setCount(st.c); if (st.f) fmtSel.value = st.f; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { if (st.t && get(st.t)) current = st.t; if (st.c) setCount(st.c); if (st.f) fmtSel.value = st.f; } catch (e) { } }
     updateDownloadName();
     select(current); generate();
   });

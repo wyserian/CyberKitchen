@@ -248,11 +248,11 @@
     io.appendChild(inP.panel); io.appendChild(outP.panel);
     root.appendChild(io);
 
-    function clearVerify() { outP.ta.classList.remove('verify-match', 'verify-fail'); inP.ta.classList.remove('verify-match', 'verify-fail'); }
+    function clearVerify() { CK.clearVerify(outP.ta, inP.ta); }
     function select(id) { var e = getEnc(id); if (!e) return; current = id; syncSelects(id); ui.setSel(strip, e.label, e.badge, e.desc); clearVerify(); }
-    function doEncode() { try { var e = getEnc(current); if (!inP.ta.value) throw new Error('Input is empty'); outP.ta.value = e.enc(inP.ta.value); clearVerify(); ctx.toast(e.label + ' encoded', 'success'); } catch (err) { ctx.toast(err.message, 'error'); } }
-    function doDecode() { try { var e = getEnc(current); if (!inP.ta.value) throw new Error('Input is empty'); outP.ta.value = e.dec(inP.ta.value); clearVerify(); ctx.toast(e.label + ' decoded', 'success'); } catch (err) { ctx.toast(err.message, 'error'); } }
-    function doSwap() { inP.ta.value = outP.ta.value; outP.ta.value = ''; clearVerify(); ctx.toast('Output moved to input', 'success'); }
+    function doEncode() { try { var e = getEnc(current); if (!inP.ta.value) throw new Error('Input is empty'); outP.ta.value = e.enc(inP.ta.value); ctx.toast(e.label + ' encoded', 'success'); } catch (err) { ctx.toast(err.message, 'error'); } }
+    function doDecode() { try { var e = getEnc(current); if (!inP.ta.value) throw new Error('Input is empty'); outP.ta.value = e.dec(inP.ta.value); ctx.toast(e.label + ' decoded', 'success'); } catch (err) { ctx.toast(err.message, 'error'); } }
+    function doSwap() { ui.swap(inP, outP); }
     function doVerify() {
       try {
         var left = inP.ta.value.trim(), right = outP.ta.value.trim();
@@ -274,11 +274,11 @@
       var st = { enc: current, in: inP.ta.value, out: outP.ta.value };
       CK.share('encode', st);
     }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; select('base64'); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; select('base64'); }
 
     // Restore shared state, if any
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); if (st.in != null) inP.ta.value = st.in; if (st.out != null) outP.ta.value = st.out; if (st.enc) current = st.enc; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { if (st.in != null) inP.ta.value = st.in; if (st.out != null) outP.ta.value = st.out; if (st.enc) current = st.enc; } catch (e) { } }
     select(current);
   });
 })();

@@ -6,8 +6,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
-
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
   function hslToRgb(h, s, l) {
     h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
@@ -62,8 +60,8 @@
     var bgInput = el('input', { class: 'inp', type: 'text', value: '#ffffff', placeholder: 'Background color' });
     bgInput.addEventListener('input', run);
     var bgGen = ui.iconBtn(CK.ui.IC.shuffle, 'Random', function () { bgInput.value = rndHex(); run(); });
-    var bgWrap = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
-    bgInput.style.flex = '1'; bgInput.style.minWidth = '0'; bgWrap.appendChild(bgInput); bgWrap.appendChild(bgGen);
+    var bgWrap = el('div', { class: 'inp-row' });
+    bgWrap.appendChild(bgInput); bgWrap.appendChild(bgGen);
     colL.appendChild(ui.field('Background (for contrast)', bgWrap));
     // Live preview swatch
     var swatch = el('div', { style: 'height:52px; border-radius:9px; border:1px solid var(--cbdr); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px;' });
@@ -105,10 +103,10 @@
       ].join('\n');
     }
     function doShare() { CK.share('color', { in: inP.ta.value, bg: bgInput.value }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; bgInput.value = '#ffffff'; swatch.style.background = ''; swatch.style.color = ''; run(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; bgInput.value = '#ffffff'; swatch.style.background = ''; swatch.style.color = ''; run(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); inP.ta.value = st.in || ''; bgInput.value = st.bg || '#ffffff'; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { inP.ta.value = st.in || ''; bgInput.value = st.bg || '#ffffff'; } catch (e) { } }
     run();
   });
 })();

@@ -8,7 +8,7 @@
 */
 (function () {
   'use strict';
-  var toHex = CK.toHex, hexToBytes = CK.hexToBytes, b64 = CK.b64, b64uDec = CK.b64uDec;
+  var toHex = CK.toHex, hexToBytes = CK.hexToBytes, b64 = CK.b64;
   var ENC = new TextEncoder(), C = window.CryptoJS;
 
   var cat = CK.cat;
@@ -199,8 +199,7 @@
     function byteField(label, place, fmt0, onRandom) {
       var inp = el('input', { class: 'inp', type: 'text', placeholder: place });
       var fmt = ui.select([['utf8', 'UTF-8'], ['hex', 'Hexadecimal'], ['base64', 'Base64']], function () { updateSel(); }, fmt0);
-      var row = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
-      inp.style.flex = '1'; inp.style.minWidth = '0'; fmt.style.width = 'auto';
+      var row = el('div', { class: 'inp-row' });
       row.appendChild(inp); row.appendChild(fmt); row.appendChild(ui.iconBtn(CK.ui.IC.shuffle, 'Random', onRandom));
       inp.addEventListener('input', function () { updateSel(); clearVerify(); });
       ui.linkFormat(inp, fmt);
@@ -234,9 +233,7 @@
     io.appendChild(inP.panel); io.appendChild(outP.panel);
     root.appendChild(io);
 
-    function clearVerify() { outP.ta.classList.remove('verify-match', 'verify-fail'); inP.ta.classList.remove('verify-match', 'verify-fail'); }
-    inP.ta.addEventListener('input', clearVerify);
-    outP.ta.addEventListener('input', clearVerify);
+    function clearVerify() { CK.clearVerify(outP.ta, inP.ta); }
 
     function setRandom(f, n) { if (f.fmt.value === 'utf8') f.fmt.value = 'hex'; f.inp.value = f.fmt.value === 'hex' ? toHex(CK.rndBytes(n)) : b64(CK.rndBytes(n)); }
     function sizes(a) { return a.keys.length ? a.keys.join(' / ') + '-byte key' : 'key of any length'; }
@@ -283,18 +280,18 @@
         var a = get(current), made = '';
         if (!inP.ta.value) throw new Error('Plaintext is empty');
         if (a.nonce[0] && !nonce.inp.value.trim()) { setRandom(nonce, a.nonce[2]); made = ' with a new random ' + nonceName(a) + ' (keep it for decryption)'; }
-        outP.ta.value = run('enc', inP.ta.value); clearVerify();
+        outP.ta.value = run('enc', inP.ta.value);
         ctx.toast('Encrypted (' + a.label + ')' + made, 'success');
       } catch (e) { ctx.toast(e.message, 'error'); }
     }
     function doDecrypt() {
       try {
         if (!inP.ta.value.trim()) throw new Error('Input is empty');
-        outP.ta.value = run('dec', inP.ta.value); clearVerify();
+        outP.ta.value = run('dec', inP.ta.value);
         ctx.toast('Decrypted (' + get(current).label + ')', 'success');
       } catch (e) { ctx.toast(e.message, 'error'); }
     }
-    function doSwap() { inP.ta.value = outP.ta.value; outP.ta.value = ''; clearVerify(); ctx.toast('Output moved to input', 'success'); }
+    function doSwap() { ui.swap(inP, outP); }
     function doVerify() {
       clearVerify();
       var a = inP.ta.value, b = outP.ta.value;
@@ -320,13 +317,12 @@
     function doReset() {
       inP.ta.value = ''; outP.ta.value = ''; key.inp.value = ''; nonce.inp.value = ''; aadInp.value = '';
       key.fmt.value = 'hex'; nonce.fmt.value = 'hex'; padSel.value = 'Pkcs7'; ptFmt.value = 'utf8'; ctFmt.value = 'base64';
-      clearVerify(); select('aes-gcm'); ctx.toast('Reset complete', 'success');
+      clearVerify(); select('aes-gcm');
     }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) {
+    var st = CK.sharedState();
+    if (st) {
       try {
-        var st = JSON.parse(b64uDec(m[1]));
         if (get(st.a)) current = st.a;
         key.fmt.value = st.kf || 'hex'; key.inp.value = st.k || ''; nonce.fmt.value = st.nf || 'hex'; nonce.inp.value = st.n || '';
         padSel.value = st.p || 'Pkcs7'; aadInp.value = st.ad || ''; ptFmt.value = st.pf || 'utf8'; ctFmt.value = st.cf || 'base64'; inP.ta.value = st.in || '';

@@ -7,7 +7,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
   function bc() { if (typeof bcrypt !== 'undefined') return bcrypt; if (typeof dcodeIO !== 'undefined' && dcodeIO.bcrypt) return dcodeIO.bcrypt; return null; }
   function parseBcrypt(h) { var m = /^\$(2[abxy]?)\$(\d{2})\$([./A-Za-z0-9]{53})$/.exec(h); if (!m) return null; return { version: m[1], cost: parseInt(m[2], 10), salt: m[3].slice(0, 22), hashPart: m[3].slice(22) }; }
   function parseArgon2(h) { var m = /^\$argon2([a-z]+)\$v=(\d+)\$m=(\d+),t=(\d+),p=(\d+)\$([^$]+)\$(.+)$/.exec(h); if (!m) return null; return { variant: m[1], version: +m[2], mem: +m[3], time: +m[4], par: +m[5], salt: m[6], hash: m[7] }; }
@@ -59,7 +58,7 @@
 
     // Preset buttons + a custom number input on one line
     function presets(list, input, onPick) {
-      var row = el('div', { style: 'display:flex; gap:5px; align-items:center; flex-wrap:wrap;' }), btns = {};
+      var row = el('div', { class: 'chip-row' }), btns = {};
       list.forEach(function (a) { var b = el('button', { class: 'eb' }); b.textContent = a[1]; b.addEventListener('click', function () { onPick(a[0]); updateSel(); }); btns[a[0]] = b; row.appendChild(b); });
       row.appendChild(input);
       return { row: row, mark: function (v) { list.forEach(function (a) { btns[a[0]].classList.toggle('active', v === a[0]); }); } };
@@ -86,8 +85,8 @@
     saltSwitch.appendChild(saltCb); saltSwitch.appendChild(el('span', { class: 'track' })); saltSwitch.appendChild(el('span', {}, 'Custom salt'));
     saltWrap.appendChild(saltSwitch);
     var saltInput = el('input', { class: 'inp', type: 'text' });
-    var saltRow = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
-    saltInput.style.flex = '1'; saltInput.style.minWidth = '0'; saltRow.appendChild(saltInput); saltRow.appendChild(ui.iconBtn(CK.ui.IC.shuffle, 'Random', randomSalt));
+    var saltRow = el('div', { class: 'inp-row' });
+    saltRow.appendChild(saltInput); saltRow.appendChild(ui.iconBtn(CK.ui.IC.shuffle, 'Random', randomSalt));
     var saltField = ui.field('Salt', saltRow); saltField.style.display = 'none';
     saltWrap.appendChild(saltField);
     saltCb.addEventListener('change', function () { saltField.style.display = saltCb.checked ? '' : 'none'; });
@@ -106,9 +105,7 @@
     root.appendChild(io);
     CK.attachStrength(inP);
 
-    function clearV() { outP.ta.classList.remove('verify-match', 'verify-fail'); inP.ta.classList.remove('verify-match', 'verify-fail'); }
-    inP.ta.addEventListener('input', clearV);
-    outP.ta.addEventListener('input', clearV);
+    function clearVerify() { CK.clearVerify(outP.ta, inP.ta); }
 
     function isBc() { return algo === 'bcrypt'; }
     function setAlgo(a) {
@@ -144,7 +141,7 @@
     function doHash() {
       var pw = inP.ta.value; if (!pw) { ctx.toast('Password is empty', 'warn'); return; }
       var t0 = performance.now();
-      function done(enc) { outP.ta.value = formatOut(enc); clearV(); ctx.toast('Hashed in ' + Math.round(performance.now() - t0) + ' ms', 'success'); }
+      function done(enc) { outP.ta.value = formatOut(enc); ctx.toast('Hashed in ' + Math.round(performance.now() - t0) + ' ms', 'success'); }
       function fail(e) { ctx.toast('Hash failed: ' + (e && e.message || e), 'error'); }
       if (isBc()) {
         var b = bc(); if (!b) { ctx.toast('bcrypt library not loaded', 'error'); return; }
@@ -168,7 +165,7 @@
     function doVerify() {
       var pw = inP.ta.value, h = outP.ta.value.trim();
       if (!pw) { ctx.toast('Enter the password on the left', 'warn'); return; }
-      function result(ok) { clearV(); CK.flashVerify(ok, inP.ta, outP.ta); ctx.toast(ok ? 'Match: password is correct' : 'No match', ok ? 'success' : 'error'); }
+      function result(ok) { clearVerify(); CK.flashVerify(ok, inP.ta, outP.ta); ctx.toast(ok ? 'Match: password is correct' : 'No match', ok ? 'success' : 'error'); }
       if (/^\$2[abxy]?\$/.test(h)) {
         var b = bc(); if (!b) { ctx.toast('bcrypt library not loaded', 'error'); return; }
         b.compare(pw, h, function (err, ok) { if (err) ctx.toast('Verify failed: ' + err.message, 'error'); else result(ok); });
@@ -193,20 +190,19 @@
       if (b) lines = ['Algorithm:   bcrypt', 'Version:     $' + b.version, 'Cost:        ' + b.cost + ' (2^' + b.cost + ' = ' + Math.pow(2, b.cost).toLocaleString() + ' rounds)', 'Salt:        ' + b.salt, 'Hash part:   ' + b.hashPart, 'Encoded:     ' + h, 'Length:      ' + h.length + ' characters'];
       else if (p) lines = ['Algorithm:   argon2' + p.variant, 'Version:     ' + p.version, 'Memory:      ' + p.mem + ' KiB', 'Iterations:  ' + p.time, 'Parallelism: ' + p.par, 'Salt (b64):  ' + p.salt, 'Hash (b64):  ' + p.hash, 'Encoded:     ' + h];
       else { ctx.toast('Output is not a valid bcrypt or Argon2 hash', 'error'); return; }
-      outP.ta.value = lines.join('\n'); clearV(); ctx.toast('Hash inspected', 'success');
+      outP.ta.value = lines.join('\n'); ctx.toast('Hash inspected', 'success');
     }
-    function doSwap() { inP.ta.value = outP.ta.value; outP.ta.value = ''; clearV(); ctx.toast('Output moved to input', 'success'); }
+    function doSwap() { ui.swap(inP, outP); }
     function doShare() { CK.share('passhash', { a: algo, c: cost, m: memInput.value, t: timeInput.value, p: parInput.value, l: lenInput.value, out: outSel.value, cs: saltCb.checked ? 1 : 0, salt: saltInput.value, pw: inP.ta.value, h: outP.ta.value }, { pw: 'password' }); }
     function doReset() {
       inP.ta.value = ''; outP.ta.value = ''; cost = 10; costInput.value = ''; memInput.value = '4096'; timeInput.value = '3'; parInput.value = '1'; lenInput.value = '32';
-      outSel.value = 'full'; saltCb.checked = false; saltInput.value = ''; saltField.style.display = 'none'; clearV(); setAlgo('argon2id'); ctx.toast('Reset complete', 'success');
+      outSel.value = 'full'; saltCb.checked = false; saltInput.value = ''; saltField.style.display = 'none'; clearVerify(); setAlgo('argon2id');
     }
 
     // Share links
-    var mm = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (mm) {
+    var st = CK.sharedState();
+    if (st) {
       try {
-        var st = JSON.parse(b64uDec(mm[1]));
         algo = st.a || algo;
         if (st.c) { cost = +st.c; if (COSTS.indexOf(cost) < 0) costInput.value = cost; }
         memInput.value = st.m || '4096'; timeInput.value = st.t || '3'; parInput.value = st.p || '1'; lenInput.value = st.l || '32';

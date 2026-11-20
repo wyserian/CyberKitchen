@@ -6,8 +6,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
-
   var FLAGS = [['g', 'global'], ['i', 'ignore case'], ['m', 'multiline'], ['s', 'dotall'], ['u', 'unicode'], ['y', 'sticky']];
   var COMMON = [
     ['', 'Common patterns...'],
@@ -45,7 +43,7 @@
 
     // Flags as multi-select toggle buttons
     var flagState = { g: true, i: false, m: false, s: false, u: false, y: false };
-    var flagBtns = {}, flagRow = el('div', { style: 'display:flex; gap:5px; align-items:center; flex-wrap:wrap;' });
+    var flagBtns = {}, flagRow = el('div', { class: 'chip-row' });
     FLAGS.forEach(function (f) {
       var b = el('button', { class: 'eb', title: f[1] }); b.textContent = f[0];
       b.addEventListener('click', function () { flagState[f[0]] = !flagState[f[0]]; markFlags(); run(); });
@@ -88,7 +86,7 @@
       if (!pat) { outP.ta.value = ''; ui.setSel(strip, 'Regex Tester', 'RegExp', 'Enter a pattern to test.'); return; }
       var flags = flagStr(), re;
       try { re = new RegExp(pat, flags); } catch (e) { outP.ta.value = ''; ui.setSel(strip, 'Invalid pattern', 'error', e.message); CK.flashVerify(false, inP.ta); return; }
-      inP.ta.classList.remove('verify-match', 'verify-fail');
+      CK.clearVerify(inP.ta);
       var text = inP.ta.value;
       // Match in a worker so a catastrophic pattern like (a+)+ cannot freeze the page
       findAll(pat, flags.indexOf('g') >= 0 ? flags : flags + 'g', text, function (matches) {
@@ -110,10 +108,10 @@
       });
     }
     function doShare() { CK.share('regex', { p: patInput.value, f: flagStr(), in: inP.ta.value }); }
-    function doReset() { patInput.value = ''; inP.ta.value = ''; outP.ta.value = ''; commonSel.value = ''; flagState = { g: true, i: false, m: false, s: false, u: false, y: false }; markFlags(); inP.ta.classList.remove('verify-match', 'verify-fail'); ctx.toast('Reset complete', 'success'); }
+    function doReset() { patInput.value = ''; inP.ta.value = ''; outP.ta.value = ''; commonSel.value = ''; flagState = { g: true, i: false, m: false, s: false, u: false, y: false }; markFlags(); CK.clearVerify(inP.ta); }
 
-    var m0 = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m0) { try { var st = JSON.parse(b64uDec(m0[1])); patInput.value = st.p || ''; inP.ta.value = st.in || ''; if (st.f != null) FLAGS.forEach(function (f) { flagState[f[0]] = st.f.indexOf(f[0]) >= 0; }); } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { patInput.value = st.p || ''; inP.ta.value = st.in || ''; if (st.f != null) FLAGS.forEach(function (f) { flagState[f[0]] = st.f.indexOf(f[0]) >= 0; }); } catch (e) { } }
     markFlags(); run();
   });
 })();

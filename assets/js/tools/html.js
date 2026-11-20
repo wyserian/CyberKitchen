@@ -7,8 +7,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
-
   // Injected into every rendered page to forward console output and errors to
   // the parent for display. Must never contain a closing script tag.
   var HOOK = '(function(){' +
@@ -79,7 +77,7 @@
     var colL = el('div', { class: 'col2' });
     var colR = el('div', { class: 'col' });
     // Editor: which source panel is shown, all on one line
-    var langBtns = {}, langRow = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
+    var langBtns = {}, langRow = el('div', { class: 'inp-row' });
     LANGS.forEach(function (l) {
       var b = el('button', { class: 'eb', title: 'Edit ' + l.label }); b.textContent = l.label;
       b.addEventListener('click', function () { showLang(l.id); });
@@ -183,11 +181,11 @@
     function doShare() { CK.share('html', { html: srcP.html.ta.value, css: srcP.css.ta.value, js: srcP.js.ta.value, auto: autoCb.checked ? 1 : 0 }); }
     function doReset() {
       LANGS.forEach(function (l) { srcP[l.id].ta.value = ''; });
-      autoCb.checked = true; showLang('html'); run(); ctx.toast('Reset complete', 'success');
+      autoCb.checked = true; showLang('html'); run();
     }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); srcP.html.ta.value = st.html || ''; srcP.css.ta.value = st.css || ''; srcP.js.ta.value = st.js || ''; autoCb.checked = st.auto !== 0; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { srcP.html.ta.value = st.html || ''; srcP.css.ta.value = st.css || ''; srcP.js.ta.value = st.js || ''; autoCb.checked = st.auto !== 0; } catch (e) { } }
     showLang('html');
     run();
   });

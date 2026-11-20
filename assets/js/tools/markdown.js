@@ -7,8 +7,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
-
   function escText(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function safeUrl(u) { u = u.replace(/&amp;/g, '&').trim(); if (/^(javascript|data|vbscript):/i.test(u)) return '#'; return u.replace(/"/g, '%22').replace(/</g, '%3C').replace(/>/g, '%3E').replace(/&/g, '&amp;'); }
 
@@ -137,10 +135,10 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
     }
     function doShare() { CK.share('markdown', { md: inP.ta.value }); }
-    function doReset() { inP.ta.value = ''; run(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; run(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); inP.ta.value = st.md || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { inP.ta.value = st.md || ''; } catch (e) { } }
     run();
   });
 })();

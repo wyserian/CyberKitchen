@@ -6,7 +6,7 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec, hexToBytes = CK.hexToBytes, rndBytes = CK.rndBytes;
+  var hexToBytes = CK.hexToBytes, rndBytes = CK.rndBytes;
   var ENC = new TextEncoder();
   var B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -137,7 +137,7 @@
       regen(); ctx.toast('Random secret generated (Base32)', 'success');
     }
     function doShare() { CK.share('totp', { m: mode, a: algo(), d: digitsSel.value, p: periodInput.value, c: counterInput.value, f: fmtSel.value, sec: inP.ta.value }, { sec: 'shared secret' }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; mode = 'totp'; modeSel.value = 'totp'; algoSel.value = 'SHA-1'; digitsSel.value = '6'; periodInput.value = '30'; counterInput.value = '0'; fmtSel.value = 'base32'; applyMode(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; mode = 'totp'; modeSel.value = 'totp'; algoSel.value = 'SHA-1'; digitsSel.value = '6'; periodInput.value = '30'; counterInput.value = '0'; fmtSel.value = 'base32'; applyMode(); }
 
     // Live tick: keep the countdown current and roll the code over on each new step
     setInterval(function () {
@@ -155,8 +155,8 @@
       if (counter !== lastCounter) { lastCounter = counter; regen(); }
     }, 250);
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); mode = st.m || 'totp'; modeSel.value = mode; algoSel.value = st.a || 'SHA-1'; digitsSel.value = st.d || '6'; periodInput.value = st.p || '30'; counterInput.value = st.c || '0'; fmtSel.value = st.f || 'base32'; inP.ta.value = st.sec || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { mode = st.m || 'totp'; modeSel.value = mode; algoSel.value = st.a || 'SHA-1'; digitsSel.value = st.d || '6'; periodInput.value = st.p || '30'; counterInput.value = st.c || '0'; fmtSel.value = st.f || 'base32'; inP.ta.value = st.sec || ''; } catch (e) { } }
     applyMode(); regen();
   });
 })();

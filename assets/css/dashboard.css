@@ -212,7 +212,7 @@ main{padding:8px; overflow-x:hidden; overflow-y:auto; display:flex; flex-directi
 }
 .ta:focus{outline:none; box-shadow:none;}
 .ta::placeholder{color:var(--muted); opacity:.8; font-style:italic;}
-/* Verify result: a coloured ring (inset, so nothing shifts) instead of a tinted background */
+/* Verify result: a coloured inset ring, so nothing shifts */
 .ta.verify-match{box-shadow:inset 0 0 0 1px rgba(16,185,129,.55);}
 .ta.verify-fail{box-shadow:inset 0 0 0 1px rgba(239,68,68,.55);}
 .char-count{
@@ -241,6 +241,12 @@ main{padding:8px; overflow-x:hidden; overflow-y:auto; display:flex; flex-directi
   -webkit-appearance:none; appearance:none;
 }
 .inp:focus{outline:none; box-shadow:none;}
+/* Field row: a text input takes the free space, then its format dropdown and buttons */
+.inp-row{display:flex; gap:5px; align-items:center;}
+.inp-row > input.inp:not(.sm){flex:1; min-width:0;}
+.inp-row > select.inp{width:auto;}
+/* Preset buttons (and an optional custom value), wrapping when narrow */
+.chip-row{display:flex; gap:5px; align-items:center; flex-wrap:wrap;}
 /* Dropdowns have no caret, so keyboard focus needs a visible ring */
 select.inp:focus-visible{box-shadow:0 0 0 2px rgba(59,130,246,.55);}
 /* Small number fields: one width everywhere */

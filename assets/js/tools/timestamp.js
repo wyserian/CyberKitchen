@@ -5,8 +5,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
-
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -102,10 +100,10 @@
     }
     function doNow() { inP.ta.value = String(Date.now()); modeSel.value = 'ms'; run(); }
     function doShare() { CK.share('timestamp', { in: inP.ta.value, m: modeSel.value, f: fmtInput.value }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; modeSel.value = 'auto'; fmtInput.value = 'YYYY-MM-DD HH:mm:ss'; run(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; modeSel.value = 'auto'; fmtInput.value = 'YYYY-MM-DD HH:mm:ss'; run(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); inP.ta.value = st.in || ''; modeSel.value = st.m || 'auto'; fmtInput.value = st.f || 'YYYY-MM-DD HH:mm:ss'; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { inP.ta.value = st.in || ''; modeSel.value = st.m || 'auto'; fmtInput.value = st.f || 'YYYY-MM-DD HH:mm:ss'; } catch (e) { } }
     run();
   });
 })();

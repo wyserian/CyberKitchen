@@ -6,8 +6,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
-
   function parseIp(s) {
     var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(s.trim());
     if (!m) return null;
@@ -143,10 +141,10 @@
       outP.ta.value = lines.join('\n');
     }
     function doShare() { CK.share('cidr', { in: inP.ta.value, p: pfxNum.value, sub: subInput.value }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; setPrefix(24); subInput.value = ''; run(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; setPrefix(24); subInput.value = ''; run(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); setPrefix(st.p || 24); subInput.value = st.sub || ''; inP.ta.value = st.in || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { setPrefix(st.p || 24); subInput.value = st.sub || ''; inP.ta.value = st.in || ''; } catch (e) { } }
     run();
   });
 })();

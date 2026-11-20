@@ -9,7 +9,7 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec, BS = String.fromCharCode(92);
+  var BS = String.fromCharCode(92);
 
   // Regex character class from code points and [from, to] ranges. Built at run time so
   // the source never contains raw invisible characters.
@@ -293,10 +293,9 @@
       applyMode(); run();
     }
 
-    var m0 = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m0) {
+    var st = CK.sharedState();
+    if (st) {
       try {
-        var st = JSON.parse(b64uDec(m0[1]));
         if (st.m) modeSel.value = st.m;
         Object.keys(st.o || {}).forEach(function (k) { if (SW[k]) SW[k].cb.checked = !!st.o[k]; else if (SEL[k]) SEL[k].sel.value = st.o[k]; });
         inP.ta.value = st.in || '';

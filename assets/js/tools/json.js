@@ -5,8 +5,6 @@
 */
 (function () {
   'use strict';
-  var b64uDec = CK.b64uDec;
-
   function sortDeep(v) {
     if (Array.isArray(v)) return v.map(sortDeep);
     if (v && typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = sortDeep(v[k]); }); return o; }
@@ -82,8 +80,7 @@
     var sortSwitch = el('label', { class: 'switch' }); sortSwitch.appendChild(sortCb); sortSwitch.appendChild(el('span', { class: 'track' })); sortSwitch.appendChild(el('span', {}, 'Sort keys'));
     colL.appendChild(ui.field('Indent', indentSel)); colL.appendChild(ui.field('Options', sortSwitch));
     var pathInput = el('input', { class: 'inp', type: 'text', placeholder: "$.store.book[*].title" });
-    var pathWrap = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
-    pathInput.style.flex = '1'; pathInput.style.minWidth = '0';
+    var pathWrap = el('div', { class: 'inp-row' });
     var queryBtn = ui.iconBtn(CK.ui.IC.out, 'Query', doQuery);
     pathWrap.appendChild(pathInput); pathWrap.appendChild(queryBtn);
     colR.appendChild(ui.field('JSONPath query', pathWrap));
@@ -97,7 +94,7 @@
     io.appendChild(inP.panel); io.appendChild(outP.panel);
     root.appendChild(io);
 
-    function clearVerify() { inP.ta.classList.remove('verify-match', 'verify-fail'); }
+    function clearVerify() { CK.clearVerify(inP.ta); }
     function indent() { return indentSel.value === 'tab' ? '\t' : +indentSel.value; }
     function parse() {
       var v = inP.ta.value.trim();
@@ -105,9 +102,9 @@
       var data = JSON.parse(v);
       return sortCb.checked ? sortDeep(data) : data;
     }
-    function doFormat() { try { outP.ta.value = JSON.stringify(parse(), null, indent()); clearVerify(); ctx.toast('Formatted', 'success'); } catch (e) { ctx.toast(e.message, 'error'); } }
-    function doMinify() { try { outP.ta.value = JSON.stringify(parse()); clearVerify(); ctx.toast('Minified', 'success'); } catch (e) { ctx.toast(e.message, 'error'); } }
-    function doTree() { try { outP.ta.value = treeText(parse()); clearVerify(); ctx.toast('Tree view', 'success'); } catch (e) { ctx.toast(e.message, 'error'); } }
+    function doFormat() { try { outP.ta.value = JSON.stringify(parse(), null, indent()); ctx.toast('Formatted', 'success'); } catch (e) { ctx.toast(e.message, 'error'); } }
+    function doMinify() { try { outP.ta.value = JSON.stringify(parse()); ctx.toast('Minified', 'success'); } catch (e) { ctx.toast(e.message, 'error'); } }
+    function doTree() { try { outP.ta.value = treeText(parse()); ctx.toast('Tree view', 'success'); } catch (e) { ctx.toast(e.message, 'error'); } }
     function doValidate() {
       var v = inP.ta.value.trim();
       if (!v) { ctx.toast('Input is empty', 'warn'); return; }
@@ -124,9 +121,9 @@
       } catch (e) { ctx.toast(e.message, 'error'); }
     }
     function doShare() { CK.share('json', { in: inP.ta.value, ind: indentSel.value, sort: sortCb.checked ? 1 : 0, path: pathInput.value }); }
-    function doReset() { inP.ta.value = ''; outP.ta.value = ''; indentSel.value = '2'; sortCb.checked = false; pathInput.value = ''; clearVerify(); ctx.toast('Reset complete', 'success'); }
+    function doReset() { inP.ta.value = ''; outP.ta.value = ''; indentSel.value = '2'; sortCb.checked = false; pathInput.value = ''; clearVerify(); }
 
-    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
-    if (m) { try { var st = JSON.parse(b64uDec(m[1])); inP.ta.value = st.in || ''; indentSel.value = st.ind || '2'; sortCb.checked = !!st.sort; pathInput.value = st.path || ''; } catch (e) { } }
+    var st = CK.sharedState();
+    if (st) { try { inP.ta.value = st.in || ''; indentSel.value = st.ind || '2'; sortCb.checked = !!st.sort; pathInput.value = st.path || ''; } catch (e) { } }
   });
 })();

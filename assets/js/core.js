@@ -1,8 +1,8 @@
 /*
    core.js - CyberKitchen dashboard engine
-   Generic, tool-agnostic: theme, toast, clipboard, download, storage, DOM
-   helpers, tool registry, hash router and mount manager.
-   Tools register a mount function by id via CK.registerTool(id, mountFn).
+   Generic, tool-agnostic: theme, text size, toast, clipboard, download, storage, share links,
+   remembered settings, byte helpers, tool registry, hash router and mount manager.
+   Each tool's script loads on first open and registers its mount function via CK.registerTool(id, mountFn).
    Fully offline: no external dependencies.
 */
 var CK = (function () {
@@ -201,6 +201,12 @@ var CK = (function () {
   /* Share link for a tool's full state. When it holds secret fields (keys, passwords) the copy
      comes with a warning, since links end up in chat logs and browser history.
      secrets: { stateKey: 'label shown to the user' } */
+  // The state a share link carries (#tool=...&s=...), or null when there is none or it does not decode
+  function sharedState() {
+    var m = /(?:^|[#&])s=([\w-]+)/.exec(location.hash || '');
+    if (!m) return null;
+    try { var st = JSON.parse(b64uDec(m[1])); return st && typeof st === 'object' ? st : null; } catch (e) { return null; }
+  }
   function share(id, state, secrets) {
     var held = Object.keys(secrets || {}).filter(function (k) { return state[k]; });
     var names = held.map(function (k) { return secrets[k]; }).join(' and ');
@@ -542,22 +548,27 @@ var CK = (function () {
     return update;
   }
 
-  // Flash a pass/fail highlight on one or more textareas, auto-clearing after 5s
+  // Remove the pass/fail highlight from these elements
+  function clearVerify() {
+    [].forEach.call(arguments, function (t) { if (t) { clearTimeout(t._vfTimer); t._vfGroup = null; t.classList.remove('verify-match', 'verify-fail'); } });
+  }
+  // Highlight elements as a pass or a fail for 5 s. They form a group: a change to any text panel
+  // in it clears all of them (ui.textPanel calls clearVerify), so tools need no listeners for this.
   function flashVerify(match) {
     var els = Array.prototype.slice.call(arguments, 1).filter(Boolean);
     els.forEach(function (t) {
-      clearTimeout(t._vfTimer);
-      t.classList.remove('verify-match', 'verify-fail');
+      clearVerify(t);
+      t._vfGroup = els;
       t.classList.add(match ? 'verify-match' : 'verify-fail');
-      t._vfTimer = setTimeout(function () { t.classList.remove('verify-match', 'verify-fail'); }, 5000);
+      t._vfTimer = setTimeout(function () { clearVerify(t); }, 5000);
     });
   }
 
   return {
     boot: boot, defineTools: defineTools, registerTool: registerTool,
     toast: toast, copy: copy, paste: paste, download: download,
-    el: el, iconSvg: iconSvg, flashVerify: flashVerify, attachStrength: attachStrength,
-    share: share, rememberSettings: rememberSettings, toHex: toHex, hexToBytes: hexToBytes, b64: b64, unb64: unb64, b64u: b64u, b64uEnc: b64uEnc, b64uDec: b64uDec,
+    el: el, iconSvg: iconSvg, flashVerify: flashVerify, clearVerify: clearVerify, attachStrength: attachStrength,
+    share: share, sharedState: sharedState, rememberSettings: rememberSettings, toHex: toHex, hexToBytes: hexToBytes, b64: b64, unb64: unb64, b64u: b64u, b64uEnc: b64uEnc, b64uDec: b64uDec,
     pem: pem, unpem: unpem, cat: cat, later: later, textBytes: textBytes, detectFmt: detectFmt, fmtByteLen: fmtByteLen, fmtLabel: fmtLabel,
     rndBytes: rndBytes, randInt: randInt, randomSecret: randomSecret, ipStr: ipStr
   };
