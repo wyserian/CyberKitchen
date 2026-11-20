@@ -521,6 +521,19 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   S.byTitle('Detect').fire('click');
   ok(/Detected Falcon-512 public key/.test(last()), 'signatures: Detect recognises a raw Falcon-512 key by its size');
 
+  /* Tools load on first open: every tool has a script, and lists each library its code uses */
+  var appSrc = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8'), libGaps = [];
+  var USES = [[/\bNoble\b/, 'vendor/noble.min.js'], [/CryptoJS/, 'vendor/crypto-js.min.js'], [/\bHashLib\b/, 'vendor/hashlib.js'], [/dcodeIO/, 'vendor/bcrypt.min.js'],
+    [/\bargon2\./, 'vendor/argon2-bundled.min.js'], [/\bqrcode\(/, 'vendor/qrcode.min.js'], [/CK\.hashAlgos\.filter/, 'tools/hash.js']];
+  (appSrc.match(/\{ id:'[^\n]*/g) || []).forEach(function (row) {
+    var id = /id:'([\w-]+)'/.exec(row)[1], libs = (/libs:\[([^\]]*)\]/.exec(row) || [, ''])[1];
+    var file = path.join(ROOT, 'assets/js/tools/' + id + '.js');
+    if (!fs.existsSync(file)) { libGaps.push(id + ': no script'); return; }
+    var code = fs.readFileSync(file, 'utf8');
+    USES.forEach(function (u) { if (u[0].test(code) && libs.indexOf(u[1]) < 0) libGaps.push(id + ' needs ' + u[1]); });
+  });
+  ok(libGaps.length === 0, 'tools: each has a script and lists the libraries it uses' + (libGaps.length ? ': ' + libGaps.join('; ') : ''));
+
   /* Offline cache: everything the app loads is precached, and a changed precached file needs a new CACHE version */
   var swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   var ASSETS = JSON.parse(swSrc.match(/var ASSETS = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"'));

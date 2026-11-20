@@ -227,7 +227,7 @@ var CK = (function () {
   }
 
   /* Tool registry */
-  var _tools = [];          // manifest: {id,label,category,tag,icon,keys}; keys = extra search words
+  var _tools = [];          // manifest: {id,label,category,tag,icon,keys,libs}; keys = extra search words, libs = scripts the tool needs
   var _categoryOrder = [];
   var _mounts = {};         // id -> mount function
   var _containers = {};     // id -> DOM element (created lazily)
@@ -280,14 +280,34 @@ var CK = (function () {
   }
 
   /* Mount management */
+  /* Tool code loads on first use: the page starts with only core, ui and the manifest, and each tool
+     fetches its libraries (manifest "libs") and then its own script when it is first opened. */
+  var _scripts = {};
+  function loadScript(src) {
+    return _scripts[src] || (_scripts[src] = new Promise(function (resolve, reject) {
+      var sc = document.createElement('script');
+      sc.src = src; sc.async = false; // keep insertion order: libraries run before the tool that needs them
+      sc.onload = resolve;
+      sc.onerror = function () { delete _scripts[src]; reject(new Error('Could not load ' + src)); };
+      document.head.appendChild(sc);
+    }));
+  }
+  function _loadTool(tool) {
+    var base = 'assets/js/';
+    return Promise.all((tool.libs || []).map(function (l) { return loadScript(base + l); }))
+      .then(function () { return loadScript(base + 'tools/' + tool.id + '.js'); });
+  }
   function _doMount(id) {
-    var root = _containers[id];
-    if (_mounts[id]) {
+    var root = _containers[id], tool = getTool(id);
+    function mount() {
+      root.innerHTML = '';
+      if (!_mounts[id]) { _renderPlaceholder(root, tool, true); return; }
       _mounts[id](root, { toast: toast });
       rememberSettings(id, root);
-    } else {
-      _renderPlaceholder(root, getTool(id));
     }
+    if (_mounts[id]) { mount(); return; }
+    _renderPlaceholder(root, tool, false);
+    _loadTool(tool).then(mount, function () { root.innerHTML = ''; _renderPlaceholder(root, tool, true); });
   }
 
   /* Remember a tool's settings: dropdowns, switches and number fields in its config panel.
@@ -325,16 +345,16 @@ var CK = (function () {
     root.addEventListener('change', later); root.addEventListener('input', later); root.addEventListener('click', later);
   }
 
-  // Shown only when a tool's script failed to load (e.g. a library did not download)
-  function _renderPlaceholder(root, tool) {
+  // Shown while a tool's code loads, or if it could not load (e.g. offline before it was ever cached)
+  function _renderPlaceholder(root, tool, failed) {
     var head = el('div', { class: 'tool-head' });
     head.innerHTML = '<h1>' + tool.label + '</h1>';
     var panel = el('div', { class: 'panel' });
     var ph = el('div', { class: 'ph' });
     ph.innerHTML =
       '<div class="ph-ico">' + iconSvg(tool.icon, 26) + '</div>' +
-      '<div class="ph-title">' + tool.label + ' failed to load</div>' +
-      '<div class="ph-note">Reload the page. If it keeps happening, clear this site\'s data so the offline copy is fetched again.</div>';
+      '<div class="ph-title">' + tool.label + (failed ? ' failed to load' : '') + '</div>' +
+      '<div class="ph-note">' + (failed ? 'Reload the page. If it keeps happening, clear this site\'s data so the offline copy is fetched again.' : 'Loading...') + '</div>';
     panel.appendChild(ph);
     root.appendChild(head);
     root.appendChild(panel);
