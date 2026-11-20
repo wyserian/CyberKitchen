@@ -65,6 +65,7 @@
     var saltRow = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
     saltInput.style.flex = '1'; saltInput.style.minWidth = '0'; saltFmt.style.width = 'auto';
     saltRow.appendChild(saltInput); saltRow.appendChild(saltFmt); saltRow.appendChild(saltGen);
+    ui.linkFormat(saltInput, saltFmt);
     saltWrap.appendChild(ui.field('Salt', saltRow));
     saltWrap.appendChild(scWrap);
 

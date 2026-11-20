@@ -203,6 +203,7 @@
       inp.style.flex = '1'; inp.style.minWidth = '0'; fmt.style.width = 'auto';
       row.appendChild(inp); row.appendChild(fmt); row.appendChild(ui.iconBtn(CK.ui.IC.shuffle, 'Random', onRandom));
       inp.addEventListener('input', function () { updateSel(); clearVerify(); });
+      ui.linkFormat(inp, fmt);
       return { inp: inp, fmt: fmt, field: ui.field(label, row), bytes: function () { return CK.textBytes(inp.value.trim(), fmt.value); } };
     }
     var key = byteField('Key', 'Encryption key', 'hex', function () { var a = get(current); setRandom(key, a.keys.length ? a.keys[a.keys.length - 1] : 16); updateSel(); });

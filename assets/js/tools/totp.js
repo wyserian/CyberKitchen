@@ -83,6 +83,7 @@
 
     var io = ui.ioRow();
     var inP = ui.textPanel({ title: 'SHARED SECRET', icon: CK.ui.IC.key, placeholder: 'Base32 secret, e.g. JBSWY3DPEHPK3PXP', primaries: [{ label: 'Generate', cls: 'enc', onClick: doGenerate }], actions: ['copy', 'paste', 'clear'], onInput: regen });
+    ui.linkFormat(inP.ta, fmtSel, { read: secretBytes, write: function (b, f) { return f === 'base32' ? bytesToBase32(b) : f === 'hex' ? CK.toHex(b) : new TextDecoder('utf-8', { fatal: true }).decode(b); } });
     var outP = ui.textPanel({ title: 'ONE-TIME CODE', icon: I_CLOCK, placeholder: 'Code appears here...', readonly: true, actions: ['copy'] });
     io.appendChild(inP.panel); io.appendChild(outP.panel);
     root.appendChild(io);

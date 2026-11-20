@@ -116,6 +116,7 @@
     var keyGen = ui.iconBtn(CK.ui.IC.shuffle, 'Random', genKey);
     var keyWrap = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
     keyInput.style.flex = '1'; keyInput.style.minWidth = '0'; keyFmt.style.width = 'auto'; keyWrap.appendChild(keyInput); keyWrap.appendChild(keyFmt); keyWrap.appendChild(keyGen);
+    ui.linkFormat(keyInput, keyFmt);
     var keyField = ui.field('Key', keyWrap); keyField.style.display = 'none';
     hmacWrap.appendChild(keyField);
     hmacCb.addEventListener('change', syncKey);

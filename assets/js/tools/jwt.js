@@ -109,6 +109,7 @@
     var secretWrap = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
     secretInput.style.flex = '1'; secretInput.style.minWidth = '0'; secretFmt.style.width = 'auto';
     secretWrap.appendChild(secretInput); secretWrap.appendChild(secretFmt); secretWrap.appendChild(secretGen);
+    ui.linkFormat(secretInput, secretFmt);
     var secretField = ui.field('Secret', secretWrap);
     colL.appendChild(secretField);
 

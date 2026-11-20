@@ -230,6 +230,30 @@ CK.ui = (function () {
     if (onChange) s.addEventListener('change', function () { onChange(s.value); });
     return s;
   }
+  /* Keep a key / IV / salt field's value when its format dropdown changes: the same bytes are rewritten
+     in the new format (UTF-8 <-> Hexadecimal <-> Base64). Text that is not valid in the old format is
+     left as typed. codec { read(text, fmt) -> bytes, write(bytes, fmt) -> text } covers other formats. */
+  function linkFormat(inp, sel, codec) {
+    var read = codec ? codec.read : function (t, f) { return CK.textBytes(t, f); };
+    var write = codec ? codec.write : function (b, f) { return f === 'hex' ? CK.toHex(b) : f === 'base64' ? CK.b64(b) : new TextDecoder('utf-8', { fatal: true }).decode(b); };
+    var prev = sel.value;
+    function remember() { prev = sel.value; }
+    // The tool may set the format in code (Reset, share links); the value seen on focus is the one being left
+    sel.addEventListener('focus', remember); sel.addEventListener('pointerdown', remember);
+    sel.addEventListener('change', function () {
+      var next = sel.value, v = inp.value.trim(), b = null;
+      if (v && prev !== next) {
+        try { b = read(v, prev); } catch (e) { b = null; }
+        if (b && b.length) {
+          try { inp.value = write(b, next); } catch (e) {
+            sel.value = prev; CK.toast('This value is not valid ' + (next === 'utf8' ? 'UTF-8 text' : next) + ': clear the field first to type a new one in that format', 'warn'); return;
+          }
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+      remember();
+    });
+  }
   /* Items for select(), grouped under headings: groupOf(x) names the heading, item(x) gives [value, label].
      Headings follow `order` when given, else the order they first appear in. */
   function grouped(list, groupOf, item, order) {
@@ -251,6 +275,6 @@ CK.ui = (function () {
     IC: IC, head: head, iconBtn: iconBtn,
     selStrip: selStrip, setSel: setSel, picker: picker,
     textPanel: textPanel, ioRow: ioRow, configPanel: configPanel, field: field,
-    select: select, grouped: grouped, toggle: toggle
+    select: select, grouped: grouped, linkFormat: linkFormat, toggle: toggle
   };
 })();

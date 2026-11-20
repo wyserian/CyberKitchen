@@ -192,6 +192,13 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   var tf = mount('hash'), tfa = [tf.tas[0], tf.field('Key').children[0]].map(function (n) { return n.attrs; });
   ok(tfa.every(function (a) { return a.spellcheck === 'false' && a.autocomplete === 'off' && a.autocorrect === 'off' && a.autocapitalize === 'off' && a['data-gramm'] === 'false'; }), 'fields: spell check, grammar, autocorrect and autofill are off');
 
+  /* Changing a key's format rewrites its value in the new format */
+  var LF = mount('hash'), lfKey = LF.field('Key').children[0], lfFmt = LF.field('Key').children[1];
+  set(lfKey, 'hi'); set(lfFmt, 'hex'); var lfHex = lfKey.value; set(lfFmt, 'base64'); var lfB64 = lfKey.value; set(lfFmt, 'utf8');
+  ok(lfHex === '6869' && lfB64 === 'aGk=' && lfKey.value === 'hi', 'key format: UTF-8 -> hex -> Base64 -> UTF-8 keeps the same bytes');
+  set(lfFmt, 'hex'); set(lfKey, 'ff'); set(lfFmt, 'utf8');
+  ok(lfFmt.value === 'hex' && lfKey.value === 'ff', 'key format: bytes that are not UTF-8 keep their format');
+
   /* Hash: invalid hex is an error, not a hash of nothing */
   var H = mount('hash');
   set(H.field('Input format'), 'hex'); set(H.tas[0], 'hello');
@@ -425,7 +432,7 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   /* scrypt: RFC 7914 test vector 2 */
   var K = mount('kdf');
   set(K.field('Algorithm'), 'scrypt'); set(K.field('Cost (N)'), '10'); set(K.field('Block (r)'), '8'); set(K.field('Parallel (p)'), '16');
-  set(K.field('Salt').children[1], 'utf8'); set(K.field('Salt').children[0], 'NaCl');
+  set(K.field('Salt').children[0], ''); set(K.field('Salt').children[1], 'utf8'); set(K.field('Salt').children[0], 'NaCl');
   var len = all(K.root).filter(function (n) { return n.tagName === 'INPUT' && n.attrs.max === '1024'; })[0]; set(len, '64');
   set(K.tas[0], 'password'); K.prim('Derive').fire('click');
   await until(function () { return K.tas[1].value; }, 20000);
