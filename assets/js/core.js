@@ -123,6 +123,27 @@ var CK = (function () {
     }
   };
 
+  /* Text size: scales the whole interface (it is laid out in px), remembered per browser */
+  var ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.4];
+  var zoom = {
+    load: function () { this._apply(+store.get('zoom', 1) || 1); },
+    reset: function () { this._apply(1); store.set('zoom', 1); toast('Text size back to default (100%)', 'success'); },
+    step: function (dir) {
+      var cur = +store.get('zoom', 1) || 1, i = ZOOMS.indexOf(cur); if (i < 0) i = ZOOMS.indexOf(1);
+      var next = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, i + dir))];
+      if (next === cur) { toast('Text size is already at its ' + (dir > 0 ? 'largest' : 'smallest'), 'warn'); return; }
+      this._apply(next); store.set('zoom', next);
+      toast('Text size ' + Math.round(next * 100) + '%', 'success');
+    },
+    _apply: function (z) {
+      document.documentElement.style.setProperty('--zoom', z);
+      var p = Math.round(z * 100) + '%', i = document.getElementById('zoomIn'), o = document.getElementById('zoomOut'), r = document.getElementById('zoomReset');
+      if (r) r.textContent = p;
+      if (i) i.title = 'Larger text (now ' + p + ')';
+      if (o) o.title = 'Smaller text (now ' + p + ')';
+    }
+  };
+
   /* Toast. Optional action = { label, fn, ms } adds a button (e.g. Undo); ms overrides how long it stays.
      Errors and actionable toasts stay longer so they can be read and used;
      clicking the toast dismisses it. Announced to screen readers. */
@@ -445,6 +466,11 @@ var CK = (function () {
   function _wireShell() {
     var themeBtn = document.getElementById('themeBtn');
     if (themeBtn) themeBtn.addEventListener('click', function () { theme.toggle(); });
+    var zoomIn = document.getElementById('zoomIn'), zoomOut = document.getElementById('zoomOut');
+    if (zoomIn) zoomIn.addEventListener('click', function () { zoom.step(1); });
+    if (zoomOut) zoomOut.addEventListener('click', function () { zoom.step(-1); });
+    var zoomReset = document.getElementById('zoomReset');
+    if (zoomReset) zoomReset.addEventListener('click', function () { zoom.reset(); });
 
     var backdrop = document.getElementById('backdrop');
     if (backdrop) backdrop.addEventListener('click', function () { document.body.classList.remove('drawer-open'); });
@@ -460,6 +486,7 @@ var CK = (function () {
 
   function boot() {
     theme.load();
+    zoom.load();
     buildRail();
     _wireShell();
     var id = currentId();
