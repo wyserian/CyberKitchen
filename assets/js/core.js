@@ -198,20 +198,14 @@ var CK = (function () {
     else fallback();
   }
 
-  /* Share link for a tool's state. Secret fields (keys, passwords) are left out unless the user
-     chooses to include them: links end up in chat logs and browser history.
+  /* Share link for a tool's full state. When it holds secret fields (keys, passwords) the copy
+     comes with a warning, since links end up in chat logs and browser history.
      secrets: { stateKey: 'label shown to the user' } */
   function share(id, state, secrets) {
-    var base = location.href.split('#')[0] + '#tool=' + id + '&s=';
     var held = Object.keys(secrets || {}).filter(function (k) { return state[k]; });
-    if (!held.length) { copy(base + b64uEnc(JSON.stringify(state))); return; }
-    var safe = {}; Object.keys(state).forEach(function (k) { if (held.indexOf(k) < 0) safe[k] = state[k]; });
     var names = held.map(function (k) { return secrets[k]; }).join(' and ');
-    copy(base + b64uEnc(JSON.stringify(safe)), function () {
-      toast('Link copied without your ' + names, 'warn', { label: 'Include it', fn: function () {
-        copy(base + b64uEnc(JSON.stringify(state)), function () { toast('Link includes your ' + names + ': share it only with people you trust', 'warn'); });
-      } });
-    });
+    copy(location.href.split('#')[0] + '#tool=' + id + '&s=' + b64uEnc(JSON.stringify(state)),
+      held.length ? function () { toast('Link copied with your ' + names + ': share it only with people you trust', 'warn'); } : null);
   }
 
   /* Clipboard paste (returns a promise of text, or null) */

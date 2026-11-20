@@ -54,8 +54,8 @@ CK.ui = (function () {
       });
     };
   }
-  // Reset and Swap discard input, so every tool's Reset / Swap gets an Undo
-  var UNDOABLE = { Reset: 'Reset complete', Swap: 'Output moved to input' };
+  // Reset discards everything, so every tool's Reset gets an Undo (panel Clear has its own)
+  var UNDOABLE = { Reset: 'Reset complete' };
   function withUndo(btn, fn, msg) {
     return function (e) {
       var scope = btn.closest('.tool');

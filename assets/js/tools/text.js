@@ -283,8 +283,8 @@
         show(r.hidden + ' hidden', (r.hidden ? 'Hid ' + r.summary + '. ' : 'Nothing found to hide. ') + REVIEW);
       }
     }
-    function doSwap() { inP.ta.value = outP.ta.value; run(); }
-    // The text itself may hold secrets (that is what Redact is for), so share links leave it out by default
+    function doSwap() { inP.ta.value = outP.ta.value; run(); ctx.toast('Output moved to input', 'success'); }
+    // The text itself may hold secrets (that is what Redact is for), so copying the link warns
     function doShare() { CK.share('text', { m: modeSel.value, o: opt(), in: inP.ta.value }, { in: 'text' }); }
     function doReset() {
       inP.ta.value = ''; modeSel.value = 'clean';

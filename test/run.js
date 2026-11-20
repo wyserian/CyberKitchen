@@ -136,8 +136,7 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   ok(/Authentication failed/.test(last()), 'cipher: a changed ciphertext is rejected');
   clip = null; Y.byTitle('Share').fire('click'); await sleep(10);
   var ylink = JSON.parse(CK.b64uDec(/s=([\w-]+)/.exec(clip || '')[1]));
-  ok(ylink.a === 'aes-ocb' && !('k' in ylink) && ylink.n, 'cipher: share link carries the nonce but not the key');
-  ok(!('in' in ylink), 'cipher: share link leaves the input text out by default');
+  ok(ylink.a === 'aes-ocb' && ylink.k && ylink.n && ylink.in, 'cipher: share link carries the whole state, key included');
   set(Y.field('Algorithm'), 'rabbit'); ykey.children[2].fire('click'); set(ynonce.children[0], '01020304'); set(yin, PT); Y.prim('Encrypt').fire('click');
   ok(/takes no initialization vector or an 8-byte one/.test(last()), 'cipher: Rabbit rejects a 4-byte IV');
 
@@ -316,13 +315,11 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   ok(S3.field('SHA-2').value === 'sha256', 'settings: a share link takes precedence over saved settings');
   location.hash = '';
 
-  /* Share links leave secrets out unless the user includes them */
+  /* Share links carry everything; a secret in them brings a warning */
   var shared = function () { return JSON.parse(CK.b64uDec(clip.split('&s=')[1])); };
-  clip = null; CK.share('aes', { k: 'mykey', m: 'CBC' }, { k: 'key' }); await sleep(20);
-  ok(clip && !('k' in shared()) && shared().m === 'CBC', 'share: secret left out by default');
-  var acts = all(document.body).filter(function (n) { return n.className === 'toast-act'; });
-  acts[acts.length - 1].fire('click'); await sleep(20);
-  ok(shared().k === 'mykey', 'share: "Include it" copies the link with the secret');
+  var pageToast = function () { var t = all(document.body).filter(function (n) { return String(n.className).indexOf('toast ') === 0; })[0]; return t ? t.className.split(' ')[1] + ': ' + t.textContent : ''; };
+  clip = null; toasts.length = 0; CK.share('cipher', { k: 'mykey', a: 'aes-gcm' }, { k: 'key' }); await sleep(20);
+  ok(clip && shared().k === 'mykey' && shared().a === 'aes-gcm' && /^warn: Link copied with your key/.test(pageToast()), 'share: secret included, with a warning');
   clip = null; CK.share('cidr', { in: '10.0.0.0/8' }); await sleep(20);
   ok(shared().in === '10.0.0.0/8', 'share: links without secrets copy as they are');
 
@@ -373,7 +370,7 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   ok(red.indexOf('1234 5678 9012 3456') >= 0, 'text redact: a number failing the Luhn check is kept');
   ok(/Hid .*1 card number.*1 email.*1 IP address/.test(X.root.querySelector('.sel-desc').textContent), 'text redact: summary of what was hidden');
   clip = null; X.byTitle('Share').fire('click'); await sleep(20);
-  ok(clip && !('in' in shared()) && shared().m === 'redact', 'text share: the text itself is left out by default');
+  ok(clip && shared().in && shared().m === 'redact' && /^warn: Link copied with your text/.test(pageToast()), 'text share: text included, with a warning');
 
   /* Markdown: alt text cannot break out of its attribute */
   var M = mount('markdown');

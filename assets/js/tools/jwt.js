@@ -178,7 +178,7 @@
       var v = outP.ta.value;
       if (!v.trim()) { ctx.toast('Output is empty', 'warn'); return; }
       inP.ta.value = lastDecoded && lastDecoded.text === v ? lastDecoded.doc : v.trim();
-      outP.ta.value = ''; lastDecoded = null; clearVerify();
+      outP.ta.value = ''; lastDecoded = null; clearVerify(); ctx.toast('Output moved to input', 'success');
     }
     function setAlgo(a) { algo = a; algoSel.value = a; applyAlgo(); updateSel(); }
     function pretty(header, payload) { return JSON.stringify({ header: header, payload: payload }, null, 2); }
