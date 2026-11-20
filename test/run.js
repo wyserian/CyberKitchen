@@ -199,6 +199,14 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   set(lfFmt, 'hex'); set(lfKey, 'ff'); set(lfFmt, 'utf8');
   ok(lfFmt.value === 'hex' && lfKey.value === 'ff', 'key format: bytes that are not UTF-8 keep their format');
 
+  /* Format button: JSON, XML and HTML pretty-printed in place */
+  var FT = CK.ui.formatText;
+  ok(FT('{"a":[1]}').text === '{\n  "a": [\n    1\n  ]\n}', 'format: JSON indented');
+  ok(FT('<r><i><n>A</n><e/></i></r>').text === '<r>\n  <i>\n    <n>A</n>\n    <e/>\n  </i>\n</r>' && FT('<r/>').kind === 'XML', 'format: XML nested, short and empty elements on one line');
+  ok(FT('<div><br><img src=a><script>if(a<b){}</script></div>').text === '<div>\n  <br>\n  <img src=a>\n  <script>if(a<b){}</script>\n</div>', 'format: HTML void tags and script contents kept');
+  var fe = ''; try { FT('{bad'); } catch (e) { fe = e.message; } ok(/^Invalid JSON/.test(fe), 'format: invalid JSON is reported');
+  var FP = mount('hash'); set(FP.tas[0], '{"x":1}'); FP.byTitle('Format').fire('click');
+  ok(FP.tas[0].value === '{\n  "x": 1\n}' && /Formatted as JSON/.test(last()), 'format: the panel button rewrites the panel text');
   /* Hash: invalid hex is an error, not a hash of nothing */
   var H = mount('hash');
   set(H.field('Input format'), 'hex'); set(H.tas[0], 'hello');

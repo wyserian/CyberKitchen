@@ -13,6 +13,7 @@ CK.ui = (function () {
     paste: '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>',
     clear: '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/>',
     download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+    format: '<path d="M3 6h18M9 12h12M9 18h12M3 10l3 2-3 2"/>',
     reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
     share: '<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
     swap: '<path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/>',
@@ -126,6 +127,43 @@ CK.ui = (function () {
     };
   }
 
+  /* Pretty-print JSON, XML or HTML; returns { text, kind } or throws with a readable message */
+  var VOID_TAGS = /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
+  function formatText(src) {
+    var s = src.trim();
+    if (!s) throw new Error('Nothing to format');
+    if (/^[\[{]/.test(s)) {
+      try { return { text: JSON.stringify(JSON.parse(s), null, 2), kind: 'JSON' }; }
+      catch (e) { throw new Error('Invalid JSON: ' + e.message); }
+    }
+    if (s.charAt(0) === '<') return formatMarkup(s);
+    throw new Error('Format works on JSON, XML and HTML');
+  }
+  function formatMarkup(s) {
+    var html = /<!doctype\s+html|<html[\s>]/i.test(s) || (!/^<\?xml/i.test(s) && /<(head|body|div|span|p|a|ul|ol|li|table|br|img|script|style)[\s>\/]/i.test(s));
+    // Raw blocks (script, style, pre, textarea) stay as written; comments, doctype, processing instructions, tags, text
+    var tokens = s.match(/<(script|style|pre|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<![^>]*>|<\?[\s\S]*?\?>|<\/?[A-Za-z][^>]*>|[^<]+/gi) || [];
+    var out = [], depth = 0;
+    function line(t) { out.push(new Array(depth + 1).join('  ') + t); }
+    function nameOf(t) { var m = /^<\/?([A-Za-z][\w:.-]*)/.exec(t); return m ? m[1] : ''; }
+    function opens(t) { return /^<[A-Za-z]/.test(t) && !/\/\s*>$/.test(t) && !(html && VOID_TAGS.test(nameOf(t))); }
+    for (var i = 0; i < tokens.length; i++) {
+      var t = tokens[i], text = t.trim();
+      if (!text) continue;
+      if (t.charAt(0) !== '<') { line(text.replace(/\s+/g, ' ')); continue; }
+      if (/^<\//.test(t)) { depth = Math.max(0, depth - 1); line(t); continue; }
+      if (opens(t) && !/^<(script|style|pre|textarea)\b/i.test(t)) {
+        // Short elements stay on one line: <p>Hi</p>, <b></b>
+        var nx = tokens[i + 1] || '', close = '</' + nameOf(t);
+        if (nx.indexOf(close) === 0) { line(t + nx); i++; continue; }
+        if (nx.charAt(0) !== '<' && (tokens[i + 2] || '').indexOf(close) === 0 && nx.indexOf('\n') < 0) { line(t + nx.trim() + tokens[i + 2]); i += 2; continue; }
+        line(t); depth++; continue;
+      }
+      line(t);
+    }
+    return { text: out.join('\n'), kind: html ? 'HTML' : 'XML' };
+  }
+
   /* Text I/O panel with a header toolbar.
      cfg: { title, icon, placeholder, readonly, downloadName, onInput,
             primary:{label,cls,onClick}, actions:['copy','paste','clear','download'] }
@@ -158,6 +196,14 @@ CK.ui = (function () {
       primBtns.push(p); tb.appendChild(p);
     });
     var gated = []; // buttons that need content: locked until the panel has some
+    // Every panel with a toolbar can pretty-print JSON, XML and HTML in place
+    if ((cfg.actions || []).length) {
+      var fmB = iconBtn(IC.format, 'Format', function () {
+        try { var r = formatText(ta.value); ta.value = r.text; ta.dispatchEvent(new Event('input', { bubbles: true })); CK.toast('Formatted as ' + r.kind, 'success'); }
+        catch (e) { CK.toast(e.message, 'error'); }
+      });
+      gated.push(fmB); tb.appendChild(fmB);
+    }
     (cfg.actions || []).forEach(function (a) {
       if (a === 'copy') { var cpB = iconBtn(IC.copy, 'Copy', function () { CK.copy(ta.value); }); gated.push(cpB); tb.appendChild(cpB); }
       else if (a === 'paste') tb.appendChild(iconBtn(IC.paste, 'Paste', function () {
@@ -275,6 +321,6 @@ CK.ui = (function () {
     IC: IC, head: head, iconBtn: iconBtn,
     selStrip: selStrip, setSel: setSel, picker: picker,
     textPanel: textPanel, ioRow: ioRow, configPanel: configPanel, field: field,
-    select: select, grouped: grouped, linkFormat: linkFormat, toggle: toggle
+    select: select, grouped: grouped, linkFormat: linkFormat, formatText: formatText, toggle: toggle
   };
 })();
