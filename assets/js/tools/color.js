@@ -59,7 +59,7 @@
     var grid = el('div', { class: 'cfg-grid wide-left' });
     var colL = el('div', { class: 'col' });
     var colR = el('div', { class: 'col' });
-    var bgInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', value: '#ffffff', placeholder: 'Background color' });
+    var bgInput = el('input', { class: 'inp', type: 'text', value: '#ffffff', placeholder: 'Background color' });
     bgInput.addEventListener('input', run);
     var bgGen = ui.iconBtn(CK.ui.IC.shuffle, 'Random', function () { bgInput.value = rndHex(); run(); });
     var bgWrap = el('div', { style: 'display:flex; gap:5px; align-items:center;' });

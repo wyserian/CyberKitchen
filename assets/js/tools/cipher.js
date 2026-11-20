@@ -197,7 +197,7 @@
 
     // Byte field: text + format + Random, as in the other crypto tools
     function byteField(label, place, fmt0, onRandom) {
-      var inp = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: place });
+      var inp = el('input', { class: 'inp', type: 'text', placeholder: place });
       var fmt = ui.select([['utf8', 'UTF-8'], ['hex', 'Hexadecimal'], ['base64', 'Base64']], function () { updateSel(); }, fmt0);
       var row = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
       inp.style.flex = '1'; inp.style.minWidth = '0'; fmt.style.width = 'auto';
@@ -210,7 +210,7 @@
     var algoSel = ui.select(ui.grouped(ALGOS, function (a) { return GROUP_NAME[a.group]; }, function (a) { return [a.id, a.label]; }), function (v) { select(v); }, current);
     var padSel = ui.select([['Pkcs7', 'PKCS#7'], ['ZeroPadding', 'Zero padding'], ['Iso10126', 'ISO 10126'], ['AnsiX923', 'ANSI X9.23'], ['NoPadding', 'No padding']], function () { updateSel(); }, 'Pkcs7');
     var padF = ui.field('Padding', padSel);
-    var aadInp = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'Optional, UTF-8: authenticated but not encrypted' });
+    var aadInp = el('input', { class: 'inp', type: 'text', placeholder: 'Optional, UTF-8: authenticated but not encrypted' });
     aadInp.addEventListener('input', clearVerify);
     var aadF = ui.field('Associated Data', aadInp);
     var ptFmt = ui.select([['utf8', 'UTF-8'], ['base64', 'Base64'], ['hex', 'Hexadecimal']], null, 'utf8');

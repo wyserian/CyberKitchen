@@ -67,7 +67,7 @@
     var colR = el('div', { class: 'col' });
     var modeSel = ui.select([['auto', 'Auto-detect'], ['sec', 'Unix seconds'], ['ms', 'Unix milliseconds'], ['iso', 'Date string']], run, 'auto');
     colL.appendChild(ui.field('Interpret input as', modeSel));
-    var fmtInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', value: 'YYYY-MM-DD HH:mm:ss', placeholder: 'YYYY-MM-DD HH:mm:ss' });
+    var fmtInput = el('input', { class: 'inp', type: 'text', value: 'YYYY-MM-DD HH:mm:ss', placeholder: 'YYYY-MM-DD HH:mm:ss' });
     fmtInput.addEventListener('input', run);
     colR.appendChild(ui.field('Custom format (local)', fmtInput));
     grid.appendChild(colL); grid.appendChild(colR);

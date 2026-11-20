@@ -104,7 +104,6 @@
       var runBtn = el('button', { class: 'prim enc' }); runBtn.textContent = 'Run';
       runBtn.addEventListener('click', run);
       var tb = p.panel.querySelector('.tb'); tb.insertBefore(runBtn, tb.firstChild);
-      p.ta.spellcheck = false;
       p.ta.addEventListener('keydown', tabKey);
       srcP[l.id] = p;
       io.appendChild(p.panel);

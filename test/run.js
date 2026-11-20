@@ -189,6 +189,10 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   set(E.tas[0], E.tas[1].value); E.prim('Decode').fire('click');
   ok(/"name": "Jürgen"/.test(E.tas[1].value) && /"alg": "none"/.test(E.tas[1].value), 'encode: JWT decode reads UTF-8 payloads');
 
+  /* Every text field: no spell / grammar marks, autocorrect or autofill */
+  var tf = mount('hash'), tfa = [tf.tas[0], tf.field('Key').children[0]].map(function (n) { return n.attrs; });
+  ok(tfa.every(function (a) { return a.spellcheck === 'false' && a.autocomplete === 'off' && a.autocorrect === 'off' && a.autocapitalize === 'off' && a['data-gramm'] === 'false'; }), 'fields: spell check, grammar, autocorrect and autofill are off');
+
   /* Hash: invalid hex is an error, not a hash of nothing */
   var H = mount('hash');
   set(H.field('Input format'), 'hex'); set(H.tas[0], 'hello');

@@ -81,7 +81,7 @@
     var sortCb = el('input', { type: 'checkbox' });
     var sortSwitch = el('label', { class: 'switch' }); sortSwitch.appendChild(sortCb); sortSwitch.appendChild(el('span', { class: 'track' })); sortSwitch.appendChild(el('span', {}, 'Sort keys'));
     colL.appendChild(ui.field('Indent', indentSel)); colL.appendChild(ui.field('Options', sortSwitch));
-    var pathInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: "$.store.book[*].title" });
+    var pathInput = el('input', { class: 'inp', type: 'text', placeholder: "$.store.book[*].title" });
     var pathWrap = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
     pathInput.style.flex = '1'; pathInput.style.minWidth = '0';
     var queryBtn = ui.iconBtn(CK.ui.IC.out, 'Query', doQuery);

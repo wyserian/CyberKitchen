@@ -111,7 +111,7 @@
     var hmacSwitch = el('label', { class: 'switch' });
     hmacSwitch.appendChild(hmacCb); hmacSwitch.appendChild(el('span', { class: 'track' })); hmacSwitch.appendChild(el('span', {}, 'HMAC Mode'));
     hmacWrap.appendChild(hmacSwitch);
-    var keyInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'HMAC key' });
+    var keyInput = el('input', { class: 'inp', type: 'text', placeholder: 'HMAC key' });
     var keyFmt = ui.select([['utf8', 'UTF-8'], ['hex', 'Hexadecimal'], ['base64', 'Base64']], null, 'utf8');
     var keyGen = ui.iconBtn(CK.ui.IC.shuffle, 'Random', genKey);
     var keyWrap = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });

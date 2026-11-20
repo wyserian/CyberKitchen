@@ -59,7 +59,7 @@
 
     // Second column: Salt, then Iterations (PBKDF2), Info (HKDF) or the scrypt settings
     var saltWrap = el('div', { class: 'col' });
-    var saltInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'Salt' });
+    var saltInput = el('input', { class: 'inp', type: 'text', placeholder: 'Salt' });
     var saltFmt = ui.select([['base64', 'Base64'], ['hex', 'Hexadecimal'], ['utf8', 'UTF-8']], null, 'base64');
     var saltGen = ui.iconBtn(CK.ui.IC.shuffle, 'Random', function () { saltInput.value = saltFmt.value === 'hex' ? toHex(rndBytes(16)) : saltFmt.value === 'utf8' ? toHex(rndBytes(16)) : b64(rndBytes(16)); if (saltFmt.value === 'utf8') saltFmt.value = 'hex'; });
     var saltRow = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
@@ -79,7 +79,7 @@
     saltWrap.appendChild(iterField);
 
     // HKDF context string, in place of Iterations
-    var infoInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'Optional context, e.g. app name and purpose' });
+    var infoInput = el('input', { class: 'inp', type: 'text', placeholder: 'Optional context, e.g. app name and purpose' });
     infoInput.addEventListener('input', updateSel);
     var infoField = ui.field('Info (UTF-8)', infoInput); infoField.style.display = 'none';
     saltWrap.appendChild(infoField);

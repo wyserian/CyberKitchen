@@ -27,8 +27,13 @@ var CK = (function () {
     return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" ' +
       'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
   }
+  // Fields hold keys, hashes and code, not prose: no spelling or grammar marks (browser or extensions),
+  // autocorrect, autocapitalisation, writing suggestions or autofill
+  var NO_ASSIST = { spellcheck: 'false', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', writingsuggestions: 'false',
+    'data-gramm': 'false', 'data-gramm_editor': 'false', 'data-enable-grammarly': 'false', 'data-lt-active': 'false' };
   function el(tag, attrs, html) {
     var n = document.createElement(tag);
+    if (tag === 'input' || tag === 'textarea') Object.keys(NO_ASSIST).forEach(function (k) { n.setAttribute(k, NO_ASSIST[k]); });
     if (attrs) Object.keys(attrs).forEach(function (k) {
       if (k === 'class') n.className = attrs[k];
       else if (k === 'html') n.innerHTML = attrs[k];
@@ -378,7 +383,7 @@ var CK = (function () {
     var wrap = el('div', { class: 'home' });
     var inner = el('div', { class: 'home-inner' });
     // Live tool search
-    var search = el('input', { class: 'home-search', type: 'search', placeholder: 'Search tools...', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Search tools', 'aria-keyshortcuts': '/' });
+    var search = el('input', { class: 'home-search', type: 'search', placeholder: 'Search tools...', 'aria-label': 'Search tools', 'aria-keyshortcuts': '/' });
     // "/" focuses the search from anywhere on the home page (unless typing in a field)
     document.addEventListener('keydown', function (e) {
       if (e.key !== '/' || _active !== null || e.ctrlKey || e.metaKey || e.altKey) return;

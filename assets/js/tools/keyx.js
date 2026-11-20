@@ -83,7 +83,7 @@
     var algoSel = ui.select(ui.grouped(ALGS, function (a) { return a.kem ? 'Post-quantum key encapsulation' : /^(ff|modp)/.test(a.id) ? 'Finite-field Diffie-Hellman' : 'Elliptic-curve Diffie-Hellman'; }, function (a) { return [a.id, a.label]; }), function (v) { select(v); }, current);
     var fmtSel = ui.select([['hex', 'Hexadecimal'], ['base64', 'Base64']], function () { reformat(); }, 'hex');
     function keyBox(labelText, place) {
-      var ta = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: place });
+      var ta = el('input', { class: 'inp', type: 'text', placeholder: place });
       ta.style.flex = '1'; ta.style.minWidth = '0';
       var wrap = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
       wrap.appendChild(ta);

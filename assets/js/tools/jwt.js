@@ -103,7 +103,7 @@
     colR.appendChild(ui.field('Algorithm', algoSel));
 
     // HMAC secret (HS*)
-    var secretInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'HMAC secret' });
+    var secretInput = el('input', { class: 'inp', type: 'text', placeholder: 'HMAC secret' });
     var secretFmt = ui.select([['utf8', 'UTF-8'], ['base64', 'Base64'], ['hex', 'Hexadecimal']], null, 'utf8');
     var secretGen = ui.iconBtn(CK.ui.IC.shuffle, 'Random', function () { secretInput.value = randomSecret(32, secretFmt.value); });
     var secretWrap = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
@@ -114,7 +114,7 @@
 
     // Public / private keys (RS256, ES256, ES384, EdDSA)
     function keyBox(labelText) {
-      var input = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: labelText + ' (PEM or JWK)' });
+      var input = el('input', { class: 'inp', type: 'text', placeholder: labelText + ' (PEM or JWK)' });
       input.style.flex = '1'; input.style.minWidth = '0';
       var wrap = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
       wrap.appendChild(input);

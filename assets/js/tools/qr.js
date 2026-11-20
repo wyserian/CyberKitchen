@@ -50,8 +50,8 @@
     LEVELS.forEach(function (v) { var b = el('button', { class: 'eb', title: 'Level ' + v }); b.textContent = v; b.addEventListener('click', function () { ecl = v; markEcl(); run(); }); eclBtns[v] = b; eclRow.appendChild(b); });
     colL.appendChild(ui.field('Error correction', eclRow));
 
-    var fgInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', value: '#000000' });
-    var bgInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', value: '#ffffff' });
+    var fgInput = el('input', { class: 'inp', type: 'text', value: '#000000' });
+    var bgInput = el('input', { class: 'inp', type: 'text', value: '#ffffff' });
     fgInput.addEventListener('input', run); bgInput.addEventListener('input', run);
     colR.appendChild(ui.field('Foreground', fgInput)); colR.appendChild(ui.field('Background', bgInput));
     grid.appendChild(colL); grid.appendChild(colR);

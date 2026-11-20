@@ -60,7 +60,7 @@
     var phoneCountry = ui.select([['random', 'Random']].concat(Object.keys(PHONE).map(function (k) { return [k, k.toUpperCase()]; })).map(mk), generate, 'in');
     var phoneField = ui.field('Country', phoneCountry);
     var userSrc = ui.select([['builtin', 'Built-in'], ['custom', 'My words'], ['mixed', 'Mix both']].map(mk), function () { userCustF.style.display = (userSrc.value === 'custom' || userSrc.value === 'mixed') ? '' : 'none'; generate(); }, 'builtin');
-    var userCustom = el('input', { class: 'inp sm', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'ninja, cyber, storm' });
+    var userCustom = el('input', { class: 'inp sm', type: 'text', placeholder: 'ninja, cyber, storm' });
     userCustom.addEventListener('input', generate);
     var userStyle = ui.select([['word_num', 'word123'], ['word_word', 'word_word'], ['camel', 'CamelCase'], ['handle', '_handle_'], ['name', 'firstname'], ['letters', 'random letters']].map(mk), generate, 'word_num');
     var userF1 = ui.field('Word source', userSrc), userCustF = ui.field('Your words', userCustom), userF2 = ui.field('Style', userStyle);

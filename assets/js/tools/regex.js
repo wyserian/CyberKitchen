@@ -39,7 +39,7 @@
     var colL = el('div', { class: 'col' });
     var colR = el('div', { class: 'col' });
 
-    var patInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'pattern, e.g. (\\w+)@(\\w+)' });
+    var patInput = el('input', { class: 'inp', type: 'text', placeholder: 'pattern, e.g. (\\w+)@(\\w+)' });
     patInput.addEventListener('input', run);
     colL.appendChild(ui.field('Pattern', patInput));
 

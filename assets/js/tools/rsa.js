@@ -38,7 +38,7 @@
     var ptFmt = ui.select([['utf8', 'UTF-8'], ['base64', 'Base64'], ['hex', 'Hexadecimal']], null, 'utf8');
     var ctFmt = ui.select([['base64', 'Base64'], ['hex', 'Hexadecimal']], null, 'base64');
     function keyBox(labelText) {
-      var ta = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: labelText + ' (PEM)' });
+      var ta = el('input', { class: 'inp', type: 'text', placeholder: labelText + ' (PEM)' });
       ta.style.flex = '1';
       var wrap = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
       wrap.appendChild(ta);

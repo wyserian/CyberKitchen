@@ -85,7 +85,7 @@
     var saltSwitch = el('label', { class: 'switch' });
     saltSwitch.appendChild(saltCb); saltSwitch.appendChild(el('span', { class: 'track' })); saltSwitch.appendChild(el('span', {}, 'Custom salt'));
     saltWrap.appendChild(saltSwitch);
-    var saltInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off' });
+    var saltInput = el('input', { class: 'inp', type: 'text' });
     var saltRow = el('div', { style: 'display:flex; gap:5px; align-items:center; overflow:hidden;' });
     saltInput.style.flex = '1'; saltInput.style.minWidth = '0'; saltRow.appendChild(saltInput); saltRow.appendChild(ui.iconBtn(CK.ui.IC.shuffle, 'Random', randomSalt));
     var saltField = ui.field('Salt', saltRow); saltField.style.display = 'none';

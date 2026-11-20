@@ -81,10 +81,10 @@
     var lenField = ui.field('Length', lenRow); row2.appendChild(lenField);
 
     // Column 3: Custom symbols + Embed word
-    var symInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', value: DEFAULT_SYMBOLS, placeholder: 'Symbols to draw from' });
+    var symInput = el('input', { class: 'inp', type: 'text', value: DEFAULT_SYMBOLS, placeholder: 'Symbols to draw from' });
     symInput.addEventListener('input', generate);
     var symField = ui.field('Custom symbols', symInput); c3.appendChild(symField);
-    var wordInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: 'e.g. tiger, 2024' });
+    var wordInput = el('input', { class: 'inp', type: 'text', placeholder: 'e.g. tiger, 2024' });
     wordInput.addEventListener('input', generate);
     var embField = ui.field('Embed word (optional)', wordInput); c3.appendChild(embField);
 

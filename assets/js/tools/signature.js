@@ -118,7 +118,7 @@
     var sigFmt = ui.select([['base64', 'Base64'], ['base64url', 'Base64 URL-safe'], ['hex', 'Hexadecimal']], null, 'base64');
     var encSel = ui.select([['raw', 'Raw r||s (JOSE / Web Crypto)'], ['der', 'DER (OpenSSL)']], null, 'raw');
     function keyBox(labelText) {
-      var ta = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off' });
+      var ta = el('input', { class: 'inp', type: 'text' });
       ta.style.flex = '1'; ta.style.minWidth = '0';
       var wrap = el('div', { style: 'display:flex; gap:5px; align-items:center;' });
       wrap.appendChild(ta);

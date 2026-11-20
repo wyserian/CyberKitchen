@@ -131,7 +131,7 @@
     strip.acts.appendChild(ui.iconBtn(CK.ui.IC.reset, 'Reset', doReset));
     cfg.appendChild(strip.strip);
 
-    var keyInput = el('input', { class: 'inp', type: 'text', spellcheck: 'false', autocomplete: 'off' });
+    var keyInput = el('input', { class: 'inp', type: 'text' });
     var numInput = el('input', { class: 'inp sm', type: 'number', value: '3' });
     var keyField = ui.field('Key', keyInput);
     var numField = ui.field('Shift', numInput);
