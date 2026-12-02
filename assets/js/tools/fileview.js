@@ -207,6 +207,8 @@
     ['jar', 'Java archive', 'application/java-archive', 'jar', zipHas('META-INF/MANIFEST.MF')],
     ['zip', 'ZIP archive', 'application/zip', 'zip', function (h) { return h.slice(0, 4) === 'PK\x03\x04' || h.slice(0, 4) === 'PK\x05\x06'; }],
     ['gz', 'Gzip archive', 'application/gzip', 'gz', sig('\x1f\x8b')],
+    // Zlib header: 78 then a byte that makes the pair a multiple of 31 (78 01, 78 5E, 78 9C, 78 DA)
+    ['zlib', 'Zlib compressed data', 'application/zlib', 'zlib', function (h, t) { return h.charCodeAt(0) === 0x78 && (0x7800 + h.charCodeAt(1)) % 31 === 0 && t == null; }],
     ['bz2', 'Bzip2 archive', 'application/x-bzip2', 'bz2', sig('BZh')],
     ['xz', 'XZ archive', 'application/x-xz', 'xz', sig('\xfd7zXZ\0')],
     ['zst', 'Zstandard archive', 'application/zstd', 'zst', sig('\x28\xb5\x2f\xfd')],
@@ -250,10 +252,55 @@
     }
   }
 
+  /* What a file name or declared MIME type claims, when the bytes say otherwise (invoice.pdf that is a program) */
+  var ALIASES = { jpg: 'jpeg jpe jfif', tiff: 'tiff', heic: 'heif', midi: 'midi', mp4: 'm4v', ogg: 'oga opus', html: 'htm xhtml', txt: 'text log',
+    md: 'markdown', pem: 'crt cer', ole: 'xls ppt msi msg', exe: 'dll sys scr ocx cpl efi', elf: 'so', macho: 'dylib', gz: 'tgz' };
+  // Types that are the same container underneath (a .docx is a ZIP), or are all text, never conflict
+  var FAMILY = { docx: 'zip', xlsx: 'zip', pptx: 'zip', epub: 'zip', apk: 'zip', jar: 'zip', m4a: 'mp4', mov: 'mp4', webm: 'mkv',
+    svg: 'text', html: 'text', xml: 'text', pem: 'text', json: 'text', csv: 'text', md: 'text', txt: 'text', rtf: 'text', ps: 'text' };
+  var BY_EXT = {};
+  TYPES.forEach(function (t) { [t.ext].concat((ALIASES[t.id] || '').split(' ')).forEach(function (e) { if (e && !BY_EXT[e]) BY_EXT[e] = t; }); });
+  function family(t) { return FAMILY[t.id] || t.id; }
+  function claimed(name, mime, actual) {
+    if (actual.id === 'bin') return null; // unknown bytes: nothing to compare with
+    var m = /\.([a-z0-9]+)$/i.exec(name), byName = m && BY_EXT[m[1].toLowerCase()];
+    var c = byName || TYPES.filter(function (x) { return x.mime === mime; })[0];
+    return c && family(c) !== family(actual) ? (byName ? 'Named ' + name : 'Declared as ' + mime) + ' (' + c.label + '), but the bytes are ' + actual.label +
+      '. Hiding a file\'s real type behind its name is a common malware trick: check it before you open it.' : null;
+  }
+
+  /* Bytes -> text in each format (Convert input to); every result reads back with the format it names */
+  function h2(c) { return (c < 16 ? '0' : '') + c.toString(16); }
+  function each(b, fn, sep) { return Array.prototype.map.call(b, fn).join(sep); }
+  function be(id) { return function (b) { return CK.byteEncoders[id](b); }; } // encoders shared with the Encoder / Decoder
+  var WRITE = {
+    base64: function (b) { return CK.b64(b); },
+    base32: be('base32'), base58: be('base58'), base62: be('base62'), ascii85: be('ascii85'), uuencode: be('uuencode'),
+    hex: function (b) { return CK.toHex(b); },
+    carray: function (b) { return 'unsigned char data[] = {' + each(b, function (x) { return '0x' + h2(x); }, ', ') + '};'; },
+    hexdump: function (b) { return dump(b, Infinity); },
+    binary: function (b) { return each(b, function (x) { return ('0000000' + x.toString(2)).slice(-8); }, ' '); },
+    decimal: function (b) { return each(b, String, ' '); },
+    octal: function (b) { return each(b, function (x) { return ('00' + x.toString(8)).slice(-3); }, ' '); },
+    datauri: function (b, t) { return 'data:' + t.mime + ';base64,' + CK.b64(b); },
+    escaped: function (b) { return "b'" + each(b, function (x) { return x === 10 ? '\\n' : x === 13 ? '\\r' : x === 9 ? '\\t' : x >= 32 && x < 127 && x !== 39 && x !== 92 ? String.fromCharCode(x) : '\\x' + h2(x); }, '') + "'"; },
+    percent: function (b) { return each(b, function (x) { return /[A-Za-z0-9._~-]/.test(String.fromCharCode(x)) ? String.fromCharCode(x) : '%' + h2(x).toUpperCase(); }, ''); },
+    qp: be('qp'),
+    text: function (b) { try { return asText(b, true); } catch (e) { throw new Error('These bytes are not UTF-8 text'); } }
+  };
+  var CONVERT = FORMATS.slice(1).map(function (g) {
+    var items = g.items.slice();
+    if (g.group === 'Byte values') items.splice(1, 0, ['carray', 'C array (hexadecimal)']);
+    return { group: g.group, items: items.map(function (it) { return it[0] === 'escaped' ? ['escaped', 'Escaped string (Python bytes)'] : it; }) };
+  });
+
+  var CONV_NAMES = {};
+  CONVERT.forEach(function (g) { g.items.forEach(function (it) { CONV_NAMES[it[0]] = it[1]; }); });
+
   // Classic hexdump -C layout; the Hex dump input format reads it back
-  var DUMP_MAX = 4096;
-  function dump(b) {
-    var n = Math.min(b.length, DUMP_MAX), lines = [];
+  var DUMP_MAX = 4096, HEX_VIEW_MAX = 256 << 10, TEXT_VIEW_MAX = 1 << 20;
+  function dump(b, max) {
+    var n = Math.min(b.length, max || DUMP_MAX), lines = [];
     for (var o = 0; o < n; o += 16) {
       var row = b.subarray(o, Math.min(o + 16, n)), hex = '', asc = '';
       for (var i = 0; i < 16; i++) {
@@ -270,6 +317,7 @@
   var I_IN = '<path d="M7 7 3 12l4 5M17 7l4 5-4 5M14 4l-4 16"/>';
   var I_EYE = '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>';
   var I_UPLOAD = '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>';
+  var I_UNZIP = '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M12 12v5M10 15l2 2 2-2"/>';
   var I_NEW = '<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>';
   var TEXT_MAX = 8 << 20; // a file this size or smaller is also shown as Base64 in the input panel
   var INTRO = 'Paste Base64, a data URI, hex, a hex dump, binary or other encoded bytes, or drop a file, to see the file it holds.';
@@ -289,15 +337,22 @@
     var colL = el('div', { class: 'col2' }), colR = el('div', { class: 'col' });
     var fmtSel = ui.select(FORMATS, render, 'auto');
     var typeSel = ui.select([{ value: 'auto', label: 'Auto-detect' }].concat(ui.grouped(TYPES, function (t) { return t.group; }, function (t) { return [t.id, t.label]; })), render, 'auto');
+    var viewSel = ui.select([['preview', 'Preview'], ['hex', 'Hex dump'], ['text', 'Text']], function () { if (bytes) show(); }, 'preview');
+    var convSel = ui.select(CONVERT, null, 'hex'); convSel.classList.add('grow');
+    var convRow = el('div', { class: 'inp-row' }), convBtn = el('button', { class: 'eb', title: 'Rewrite the input in the chosen format' }, 'Convert');
+    convBtn.addEventListener('click', doConvert);
+    convRow.appendChild(convSel); convRow.appendChild(convBtn);
     var nameInp = el('input', { class: 'inp', type: 'text' });
+    nameInp.addEventListener('input', updateWarn);
     colL.appendChild(ui.field('Input format', fmtSel)); colL.appendChild(ui.field('File type', typeSel));
+    colL.appendChild(ui.field('View', viewSel)); colL.appendChild(ui.field('Convert input to', convRow));
     colR.appendChild(ui.field('File name', nameInp));
     grid.appendChild(colL); grid.appendChild(colR);
     cfg.appendChild(grid);
     root.appendChild(cfg);
 
     var io = ui.ioRow();
-    var inP = ui.textPanel({ title: 'INPUT', icon: I_IN, placeholder: 'Paste encoded data (Base64, data URI, hex, hex dump, binary, decimal, escaped string...), or drop a file here', actions: ['copy', 'paste', 'clear'], onInput: function () { big = null; hint = ''; schedule(); } });
+    var inP = ui.textPanel({ title: 'INPUT', icon: I_IN, placeholder: 'Paste encoded data (Base64, data URI, hex, hex dump, binary, decimal, escaped string...), or drop, choose or paste a file here', actions: ['copy', 'paste', 'clear'], onInput: function () { big = null; hint = ''; schedule(); } });
     var picker = el('input', { type: 'file', style: 'display:none' });
     var inTb = inP.panel.querySelector('.tb');
     inTb.insertBefore(ui.iconBtn(I_UPLOAD, 'Choose file', function () { picker.click(); }), inTb.firstChild);
@@ -307,16 +362,17 @@
     var hdr = el('div', { class: 'panel-hdr', html: iconSvg(I_EYE, 12) + ' ' });
     hdr.appendChild(document.createTextNode('FILE'));
     var tb = el('span', { class: 'tb' });
-    var openBtn = ui.iconBtn(I_NEW, 'Open in new tab', doOpen), dlBtn = ui.iconBtn(CK.ui.IC.download, 'Download', doDownload);
-    tb.appendChild(openBtn); tb.appendChild(dlBtn);
+    var zipBtn = ui.iconBtn(I_UNZIP, 'Decompress', doInflate), openBtn = ui.iconBtn(I_NEW, 'Open in new tab', doOpen), dlBtn = ui.iconBtn(CK.ui.IC.download, 'Download', doDownload);
+    tb.appendChild(zipBtn); tb.appendChild(openBtn); tb.appendChild(dlBtn);
     hdr.appendChild(el('span', { class: 'fill' })); hdr.appendChild(tb);
+    var warn = el('div', { class: 'fv-warn', role: 'alert' });
     var view = el('div', { class: 'fv-view' });
-    outP.appendChild(hdr); outP.appendChild(view);
+    outP.appendChild(hdr); outP.appendChild(warn); outP.appendChild(view);
     io.appendChild(inP.panel); io.appendChild(outP);
     root.appendChild(io);
 
-    // big: a file too large to show as text; hint: the type its source declared
-    var big = null, hint = '', bytes = null, type = null, url = null, face = null, gen = 0, timer = null, desc = '';
+    // big: a file too large to show as text; hint: the type its source declared; declared: the same for the bytes shown
+    var big = null, hint = '', declared = '', bytes = null, type = null, url = null, face = null, gen = 0, timer = null, desc = '';
 
     function schedule() { clearTimeout(timer); timer = setTimeout(render, 250); }
     function clearView(cls) {
@@ -326,7 +382,14 @@
       view.innerHTML = ''; view.className = 'fv-view' + (cls ? ' ' + cls : '');
     }
     function message(text) { var p = el('p', { class: 'fv-msg' }); p.textContent = text; view.appendChild(p); }
-    function setBytes(b) { bytes = b; openBtn.disabled = dlBtn.disabled = !b; }
+    function setBytes(b) {
+      bytes = b; zipBtn.disabled = openBtn.disabled = dlBtn.disabled = !b;
+      if (!b) updateWarn();
+    }
+    function updateWarn() {
+      var w = bytes && typeSel.value === 'auto' ? claimed(nameInp.value.trim(), declared, type) : null;
+      warn.textContent = w || ''; warn.classList.toggle('on', !!w);
+    }
     function more(extra) { if (extra) ui.setSel(strip, type.label, type.ext.toUpperCase(), desc + ' · ' + extra); }
 
     function render() {
@@ -342,8 +405,9 @@
         ui.setSel(strip, 'Cannot read the input', NAMES[used], e.message);
         return;
       }
-      setBytes(got.bytes);
-      type = typeSel.value === 'auto' ? detect(bytes, got.mime) : T[typeSel.value];
+      type = typeSel.value === 'auto' ? detect(got.bytes, got.mime) : T[typeSel.value];
+      declared = got.mime;
+      setBytes(got.bytes); updateWarn();
       nameInp.placeholder = 'file.' + type.ext;
       desc = type.mime + ' · ' + CK.fmtSize(bytes.length) + ' · ' + (used === 'file' ? 'from a local file' : 'read as ' + NAMES[used] + (fmt === 'auto' ? ' (detected)' : ''));
       ui.setSel(strip, type.label, type.ext.toUpperCase(), desc);
@@ -352,10 +416,16 @@
 
     function show() {
       clearView();
-      var g = gen, k = type.kind, n;
+      var g = gen, k = type.kind, mode = viewSel.value, n;
       url = URL.createObjectURL(new Blob([bytes], { type: type.mime }));
       function live(fn) { return function (e) { if (g === gen) fn(e); }; } // ignore events from a file no longer shown
-      if (k === 'image') {
+      if (mode !== 'preview') {
+        view.className = 'fv-view fv-doc';
+        var max = mode === 'hex' ? HEX_VIEW_MAX : TEXT_VIEW_MAX;
+        if (mode === 'text' && bytes.length > max) message('The first ' + CK.fmtSize(max) + ' as text. Download the file to see it all.');
+        n = el('pre', { class: mode === 'hex' ? 'fv-dump' : '' });
+        n.textContent = mode === 'hex' ? dump(bytes, max) : asText(bytes.subarray(0, max));
+      } else if (k === 'image') {
         n = el('img', { alt: type.label, src: url });
         n.addEventListener('load', live(function () { more(n.naturalWidth + ' × ' + n.naturalHeight + ' px'); }));
         n.addEventListener('error', live(cannot));
@@ -402,29 +472,73 @@
       if (u !== url) setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
     }
 
+    // New bytes for the tool: shown as Base64 in the input (unless too large) and previewed
+    function useBytes(b, name, mime) {
+      hint = mime || ''; nameInp.value = name; fmtSel.value = 'base64';
+      if (b.length > TEXT_MAX) { big = b; inP.ta.value = ''; } else { big = null; inP.ta.value = CK.b64(b); }
+      render();
+    }
+    // Everything a Convert or Decompress replaces, for its Undo
+    function snapshot() {
+      var s = { v: inP.ta.value, f: fmtSel.value, n: nameInp.value, big: big, hint: hint };
+      return function () { big = s.big; hint = s.hint; inP.ta.value = s.v; fmtSel.value = s.f; nameInp.value = s.n; render(); ctx.toast('Restored', 'success'); };
+    }
     function loadFile(f) {
       if (!f) return;
-      f.arrayBuffer().then(function (buf) {
-        var b = new Uint8Array(buf);
-        hint = f.type || ''; nameInp.value = f.name; fmtSel.value = 'base64';
-        if (b.length > TEXT_MAX) { big = b; inP.ta.value = ''; } else { big = null; inP.ta.value = CK.b64(b); }
-        render();
-      }, function () { ctx.toast('Could not read the file (it may be too large for the browser)', 'error'); });
+      f.arrayBuffer().then(function (buf) { useBytes(new Uint8Array(buf), f.name, f.type); },
+        function () { ctx.toast('Could not read the file (it may be too large for the browser)', 'error'); });
       picker.value = '';
     }
     picker.addEventListener('change', function () { loadFile(picker.files[0]); });
     function hasFiles(e) { return e.dataTransfer && [].indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
     io.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
     io.addEventListener('drop', function (e) { if (!hasFiles(e)) return; e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
+    // Ctrl+V of a copied image or file (a screenshot, say) loads it; pasted text goes into the input as usual
+    io.addEventListener('paste', function (e) {
+      var f = e.clipboardData && e.clipboardData.files && e.clipboardData.files[0];
+      if (f) { e.preventDefault(); loadFile(f); }
+    });
+
+    function doConvert() {
+      var to = convSel.value, label = CONV_NAMES[to], out;
+      if (!bytes) { ctx.toast('Nothing to convert yet', 'warn'); return; }
+      if (big) { ctx.toast('Files over 8 MB stay as a file: use Download', 'warn'); return; }
+      if ((to === 'base58' || to === 'base62') && bytes.length > 65536) { ctx.toast(label + ' is too slow for more than 64 KB: pick another format', 'warn'); return; }
+      try { out = WRITE[to](bytes, type); } catch (e) { ctx.toast(e.message, 'error'); return; }
+      var undo = snapshot();
+      big = null; hint = type.mime; inP.ta.value = out; fmtSel.value = to === 'carray' ? 'hex' : to; render();
+      ctx.toast('Input rewritten as ' + label, 'success', { label: 'Undo', fn: undo });
+    }
+
+    function inflate(b, fmt) { return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer(); }
+    // Gzip, then Zlib, then raw Deflate: the first that decodes becomes the file shown
+    function doInflate() {
+      if (!bytes) return;
+      if (typeof DecompressionStream === 'undefined') { ctx.toast('This browser cannot decompress data', 'error'); return; }
+      var src = bytes, fmts = [['gzip', 'Gzip'], ['deflate', 'Zlib'], ['deflate-raw', 'Deflate']], undo = snapshot();
+      return (function next(i) {
+        if (i === fmts.length) { ctx.toast('This is not Gzip, Zlib or Deflate data', 'error'); return; }
+        return inflate(src, fmts[i][0]).then(function (buf) {
+          if (bytes !== src) return; // the input changed meanwhile
+          useBytes(new Uint8Array(buf), nameInp.value.trim().replace(/\.(tgz|gz|gzip|z|zz|zlib|deflate)$/i, function (x) { return /tgz/i.test(x) ? '.tar' : ''; }), '');
+          ctx.toast(fmts[i][1] + ': ' + CK.fmtSize(src.length) + ' decompressed to ' + CK.fmtSize(buf.byteLength), 'success', { label: 'Undo', fn: undo });
+        }, function () { return next(i + 1); });
+      })(0);
+    }
 
     function doShare() {
       if (big) { ctx.toast('Files over 8 MB are too large for a link', 'warn'); return; }
-      CK.share('fileview', { f: fmtSel.value, t: typeSel.value, n: nameInp.value, v: inP.ta.value });
+      CK.share('fileview', { f: fmtSel.value, t: typeSel.value, w: viewSel.value, n: nameInp.value, v: inP.ta.value });
     }
-    function doReset() { big = null; hint = ''; inP.ta.value = ''; fmtSel.value = 'auto'; typeSel.value = 'auto'; nameInp.value = ''; render(); }
+    function doReset() { big = null; hint = ''; inP.ta.value = ''; fmtSel.value = 'auto'; typeSel.value = 'auto'; viewSel.value = 'preview'; convSel.value = 'hex'; nameInp.value = ''; render(); }
 
     var st = CK.sharedState();
-    if (st) { try { fmtSel.value = NAMES[st.f] ? st.f : 'auto'; typeSel.value = T[st.t] ? st.t : 'auto'; nameInp.value = st.n || ''; inP.ta.value = st.v || ''; } catch (e) { } }
+    if (st) {
+      try {
+        fmtSel.value = NAMES[st.f] ? st.f : 'auto'; typeSel.value = T[st.t] ? st.t : 'auto'; viewSel.value = st.w === 'hex' || st.w === 'text' ? st.w : 'preview';
+        nameInp.value = st.n || ''; inP.ta.value = st.v || '';
+      } catch (e) { }
+    }
     render();
   });
 })();

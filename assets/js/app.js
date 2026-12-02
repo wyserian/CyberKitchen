@@ -17,7 +17,7 @@ CK.defineTools([
   { id:'kdf',       label:'Key Derivation',     category:'Hashing',        tag:'KDF', keys:'pbkdf2 scrypt hkdf',  libs:['vendor/noble.min.js'], icon:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>' },
   { id:'hashid',    label:'Hash Identifier',    category:'Hashing',        tag:'ID',   icon:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>' },
   { id:'encode',    label:'Encoder / Decoder',  category:'Encoding',       tag:'26',   icon:'<path d="M7 7 3 12l4 5M17 7l4 5-4 5M14 4l-4 16"/>' },
-  { id:'fileview',  label:'File Viewer',        category:'Encoding',       tag:'file', keys:'base64 hex binary decimal octal data uri blob hex dump xxd bytes file type magic image pdf audio video font preview download', libs:['tools/encode.js'], icon:'<path d="M14 3v5h5M6 3h9l5 5v13H6z"/><path d="M9 13h6M9 17h4"/>' },
+  { id:'fileview',  label:'File Viewer',        category:'Encoding',       tag:'file', keys:'base64 hex binary decimal octal data uri blob hex dump xxd bytes file type magic image pdf audio video font preview download gzip zlib deflate decompress mismatch extension c array', libs:['tools/encode.js'], icon:'<path d="M14 3v5h5M6 3h9l5 5v13H6z"/><path d="M9 13h6M9 17h4"/>' },
   { id:'number',    label:'Number Converter',   category:'Encoding',       tag:'hex',  icon:'<path d="M6 4v16M6 4h4a3 3 0 0 1 0 6H6M14 4h4v6h-4zM14 14h4v6h-4z"/>' },
   { id:'totp',      label:'TOTP / HOTP',        category:'Authentication', tag:'2FA',  icon:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' },
   { id:'jwt',       label:'JSON Web Token',     category:'Authentication', tag:'JWT',  icon:'<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>' },

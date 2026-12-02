@@ -575,11 +575,49 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   fv('', 'auto'); fvPick.files = [new File([png], 'dot.png', { type: 'image/png' })]; fvPick.fire('change');
   await until(function () { return fvName() === 'PNG image'; });
   ok(fvIn.value === png.toString('base64') && FV.field('File name').value === 'dot.png', 'file viewer: a chosen file is shown, and its Base64 and name fill the fields');
+  var fvPickFile = async function (bytes, name, want) { fvPick.files = [new File([bytes], name)]; fvPick.fire('change'); await until(function () { return fvIn.value === Buffer.from(bytes).toString('base64') && fvName() === want; }); };
+  var fvWarn = FV.byClass('fv-warn');
+  await fvPickFile(Buffer.from('7f454c46020101000000', 'hex'), 'invoice.pdf', 'ELF executable');
+  ok(fvWarn.classList.contains('on') && /Named invoice\.pdf \(PDF document\), but the bytes are ELF executable/.test(fvWarn.textContent), 'file viewer: warns when the name hides the real type');
+  set(FV.field('File name'), 'tool.so');
+  ok(!fvWarn.classList.contains('on'), 'file viewer: the warning goes once the name fits the bytes');
+  await fvPickFile(Buffer.from('504b030414000000', 'hex'), 'report.docx', 'ZIP archive');
+  ok(!fvWarn.classList.contains('on'), 'file viewer: no warning for a name of the same container (a .docx is a ZIP)');
+  var zl = require('zlib'), inner = Buffer.from('hello from inside the archive'), zBad = [];
+  for (var zc of [[zl.gzipSync, 'notes.txt.gz', 'Gzip archive', 'notes.txt'], [zl.deflateSync, 'notes.zlib', 'Zlib compressed data', 'notes'], [zl.deflateRawSync, 'notes.bin', 'Binary data', 'notes.bin']]) {
+    await fvPickFile(zc[0](inner), zc[1], zc[2]);
+    FV.byTitle('Decompress').fire('click');
+    await until(function () { return fvIn.value === inner.toString('base64'); });
+    if (fvName() !== 'Plain text' || FV.field('File name').value !== zc[3]) zBad.push(zc[2] + ' -> ' + fvName() + ' ' + FV.field('File name').value);
+  }
+  ok(zBad.length === 0, 'file viewer: Decompress opens Gzip, Zlib and raw Deflate data' + (zBad.length ? ': ' + zBad.join('; ') : ''));
+  fv('', 'auto');
+  FV.byClass('io').fire('paste', { clipboardData: { files: [new File([png], 'image.png', { type: 'image/png' })] } });
+  await until(function () { return fvName() === 'PNG image'; });
+  ok(FV.field('File name').value === 'image.png', 'file viewer: a pasted image is loaded like a chosen file');
+  var convSel = FV.field('Convert input to').children[0], convBtn = all(FV.root).filter(function (n) { return n.tagName === 'BUTTON' && n.textContent === 'Convert'; })[0], convBad = [];
+  convSel.options.map(function (o) { return o.value; }).filter(function (v) { return v !== 'text'; }).forEach(function (v) {
+    fv(png.toString('base64'), 'base64'); set(convSel, v); convBtn.fire('click');
+    if (fvIn.value === png.toString('base64') && v !== 'base64' || fvName() !== 'PNG image' || fvDesc().indexOf(pngSize) < 0) convBad.push(v + ' -> ' + fvName() + ' | ' + fvDesc());
+  });
+  ok(convBad.length === 0 && convSel.options.length === 17, 'file viewer: Convert rewrites the input in every format and it reads back as the same file' + (convBad.length ? ': ' + convBad.join('; ') : ''));
+  set(convSel, 'text'); toasts.length = 0; convBtn.fire('click');
+  ok(/not UTF-8 text/.test(last()), 'file viewer: Convert to text refuses bytes that are not text');
+  fv('café ☕', 'text'); set(convSel, 'binary'); convBtn.fire('click'); set(convSel, 'text'); convBtn.fire('click');
+  ok(fvIn.value === 'café ☕' && FV.field('Input format').value === 'text', 'file viewer: text converts out and back unchanged');
+  fv(png.toString('base64'), 'base64');
+  set(FV.field('View'), 'hex');
+  var fvKid = function () { return FV.byClass('fv-view').children[0]; };
+  ok(fvKid().tagName === 'PRE' && fvKid().className === 'fv-dump' && /^00000000  89 50 4e 47/.test(fvKid().textContent), 'file viewer: View Hex dump shows any file as a dump');
+  set(FV.field('View'), 'text');
+  ok(fvKid().tagName === 'PRE' && /PNG/.test(fvKid().textContent), 'file viewer: View Text shows the bytes as text');
+  set(FV.field('View'), 'preview');
+  ok(fvKid().tagName === 'IMG', 'file viewer: View Preview shows the image again');
 
   /* Tools load on first open: every tool has a script, and lists each library its code uses */
   var appSrc = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8'), libGaps = [];
   var USES = [[/\bNoble\b/, 'vendor/noble.min.js'], [/CryptoJS/, 'vendor/crypto-js.min.js'], [/\bHashLib\b/, 'vendor/hashlib.js'], [/dcodeIO/, 'vendor/bcrypt.min.js'],
-    [/\bargon2\./, 'vendor/argon2-bundled.min.js'], [/\bqrcode\(/, 'vendor/qrcode.min.js'], [/CK\.hashAlgos\.filter/, 'tools/hash.js'], [/CK\.byteDecoders\[/, 'tools/encode.js']];
+    [/\bargon2\./, 'vendor/argon2-bundled.min.js'], [/\bqrcode\(/, 'vendor/qrcode.min.js'], [/CK\.hashAlgos\.filter/, 'tools/hash.js'], [/CK\.byte(De|En)coders\[/, 'tools/encode.js']];
   (appSrc.match(/\{ id:'[^\n]*/g) || []).forEach(function (row) {
     var id = /id:'([\w-]+)'/.exec(row)[1], libs = (/libs:\[([^\]]*)\]/.exec(row) || [, ''])[1];
     var file = path.join(ROOT, 'assets/js/tools/' + id + '.js');
