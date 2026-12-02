@@ -48,6 +48,7 @@ button{font-family:inherit;}
 header{
   display:flex; align-items:center; gap:7px; padding:0 12px;
   background:var(--surf); flex-shrink:0; height:40px; box-shadow:0 1px 3px var(--shd); position:relative; z-index:45;
+  zoom:calc(1 / var(--zoom, 1)); /* the top bar keeps its size, so the text size buttons never move under the pointer */
 }
 .brand{
   display:flex; align-items:center; gap:7px; font-size:17px; font-weight:800; letter-spacing:-.4px;
@@ -81,7 +82,7 @@ header{
 
 /* Sidebar drawer: hidden by default, slides in when body has .drawer-open */
 nav{
-  position:fixed; top:40px; left:0; bottom:0; width:224px; z-index:40;
+  position:fixed; top:calc(40px / var(--zoom, 1)); left:0; bottom:0; width:224px; z-index:40;
   border-right:1px solid var(--bdr); background:var(--surf); padding:10px 9px;
   display:flex; flex-direction:column; min-height:0; overflow:hidden;
   transform:translateX(-100%); transition:transform .22s ease; box-shadow:0 10px 34px rgba(0,0,0,.28);
@@ -462,7 +463,7 @@ input[type=range]::-moz-range-thumb{width:14px; height:14px; border-radius:50%; 
 .toast.warn{border-color:rgba(245,158,11,.4); color:var(--warn);}
 
 /* Sidebar drawer backdrop (all sizes) */
-.nav-backdrop{display:none; position:fixed; inset:40px 0 0 0; background:rgba(0,0,0,.42); z-index:35;}
+.nav-backdrop{display:none; position:fixed; inset:calc(40px / var(--zoom, 1)) 0 0 0; background:rgba(0,0,0,.42); z-index:35;}
 body.drawer-open .nav-backdrop{display:block;}
 
 /* Small screens: switch from the fixed-viewport app shell to natural document
