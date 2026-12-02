@@ -332,7 +332,7 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
 
   /* Share links carry everything; a secret in them brings a warning */
   var shared = function () { return JSON.parse(CK.b64uDec(clip.split('&s=')[1])); };
-  var pageToast = function () { var t = all(document.body).filter(function (n) { return String(n.className).indexOf('toast ') === 0; })[0]; return t ? t.className.split(' ')[1] + ': ' + t.textContent : ''; };
+  var pageToast = function () { var t = all(document.body).filter(function (n) { return String(n.className).indexOf('toast ') === 0; })[0]; return t ? t.className.split(' ')[1] + ': ' + all(t).filter(function (n) { return n.className === 'toast-msg'; })[0].textContent : ''; };
   clip = null; toasts.length = 0; CK.share('cipher', { k: 'mykey', a: 'aes-gcm' }, { k: 'key' }); await sleep(20);
   ok(clip && shared().k === 'mykey' && shared().a === 'aes-gcm' && /^warn: Link copied with your key/.test(pageToast()), 'share: secret included, with a warning');
   clip = null; CK.share('cidr', { in: '10.0.0.0/8' }); await sleep(20);

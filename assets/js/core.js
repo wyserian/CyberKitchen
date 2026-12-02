@@ -153,15 +153,21 @@ var CK = (function () {
      Errors and actionable toasts stay longer so they can be read and used;
      clicking the toast dismisses it. Announced to screen readers. */
   var _toastEl = null, _toastTimer = null;
+  var TOAST_ICONS = {
+    success: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/>',
+    warn: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
+    error: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'
+  };
   function _hideToast() { if (_toastEl) _toastEl.classList.remove('show'); }
   function toast(msg, type, action) {
-    type = type || 'success';
+    type = TOAST_ICONS[type] ? type : 'success';
     if (!_toastEl) {
       _toastEl = el('div', { class: 'toast', role: 'status', 'aria-live': 'polite' });
       _toastEl.addEventListener('click', _hideToast);
       document.body.appendChild(_toastEl);
     }
-    _toastEl.textContent = msg;
+    _toastEl.innerHTML = iconSvg(TOAST_ICONS[type], 17);
+    var m = el('span', { class: 'toast-msg' }); m.textContent = msg; _toastEl.appendChild(m);
     if (action) {
       var b = el('button', { class: 'toast-act' });
       b.textContent = action.label;

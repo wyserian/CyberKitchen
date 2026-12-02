@@ -466,20 +466,27 @@ input[type=range]::-moz-range-thumb{width:14px; height:14px; border-radius:50%; 
   background:var(--inset2); color:var(--muted); font-family:'SF Mono','Consolas',monospace;
 }
 
-/* Toast */
+/* Toast: a card at the top middle, just below the top bar (full width on phones).
+   The icon carries the status colour; the text stays in the normal colour so it reads well. */
 .toast{
-  position:fixed; left:50%; top:22px; transform:translateX(-50%) translateY(-8px);
-  padding:9px 16px; border-radius:9px; font-size:12.5px; font-weight:600; z-index:60;
-  opacity:0; pointer-events:none; transition:opacity .18s, transform .18s;
-  border:1px solid var(--bdr); background:var(--surf); color:var(--txt); box-shadow:0 6px 22px var(--shd);
+  position:fixed; top:52px; left:0; right:0; margin:0 auto; width:max-content; z-index:60;
+  zoom:calc(1 / var(--zoom, 1)); /* same size at any text size, so it stays clear of the top bar */
+  display:flex; align-items:center; gap:10px; max-width:min(420px, calc(100% - 24px));
+  padding:10px 12px; border-radius:10px; border:1px solid var(--bdr);
+  background:var(--surf); color:var(--txt); box-shadow:0 12px 32px rgba(0,0,0,.18), 0 2px 6px rgba(0,0,0,.08);
+  font-size:13px; font-weight:500; line-height:1.45;
+  opacity:0; transform:translateY(-10px); pointer-events:none; transition:opacity .18s, transform .18s;
 }
-.toast.show{opacity:1; transform:translateX(-50%) translateY(0); pointer-events:auto; cursor:pointer;}
-.toast{display:flex; align-items:center; gap:14px;}
-.toast-act{font:inherit; font-weight:800; color:var(--acc); background:none; border:none; cursor:pointer; padding:4px 2px; text-decoration:underline; text-underline-offset:3px;}
-.toast-act:hover{color:var(--txt);}
-.toast.success{border-color:rgba(16,185,129,.4); color:var(--ok);}
-.toast.error{border-color:rgba(239,68,68,.4); color:var(--err);}
-.toast.warn{border-color:rgba(245,158,11,.4); color:var(--warn);}
+.toast.show{opacity:1; transform:none; pointer-events:auto; cursor:pointer;}
+.toast svg{flex-shrink:0; stroke:var(--tc);}
+.toast-msg{flex:1; min-width:0; overflow-wrap:anywhere;}
+.toast-act{flex-shrink:0; font:inherit; font-size:12px; font-weight:700; color:var(--acc); background:var(--inset); border:none; border-radius:7px; padding:5px 12px; cursor:pointer;}
+.toast-act:hover{background:var(--inset2);}
+.toast.success{--tc:var(--ok);}
+.toast.error{--tc:var(--err);}
+.toast.warn{--tc:var(--warn);}
+@media (max-width:560px){ .toast{left:12px; right:12px; width:auto; max-width:none;} }
+@media (prefers-reduced-motion:reduce){ .toast{transform:none; transition:opacity .18s;} }
 
 /* Sidebar drawer backdrop (all sizes) */
 .nav-backdrop{display:none; position:fixed; inset:calc(40px / var(--zoom, 1)) 0 0 0; background:rgba(0,0,0,.42); z-index:35;}
