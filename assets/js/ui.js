@@ -63,7 +63,8 @@ CK.ui = (function () {
       var scope = btn.closest('.tool');
       if (!scope) return fn(e);
       var restore = snapshot(scope), r = fn(e);
-      CK.toast(msg, 'success', { label: 'Undo', fn: function () { restore(); CK.toast('Restored', 'success'); } });
+      // fn may return its own restore for state that is not in a field (a loaded file)
+      CK.toast(msg, 'success', { label: 'Undo', fn: function () { restore(); if (typeof r === 'function') r(); CK.toast('Restored', 'success'); } });
       return r;
     };
   }

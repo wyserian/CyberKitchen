@@ -62,10 +62,11 @@ global.CryptoJS = require(path.join(ROOT, 'assets/js/vendor/crypto-js.min.js'));
 // bcryptjs looks for self.crypto, which Node lacks; the browser build finds window.crypto
 dcodeIO.bcrypt.setRandomFallback(function (n) { return Array.from(require('crypto').randomBytes(n)); });
 var toasts = [];
-CK.toast = function (m, t) { toasts.push((t || 'success') + ': ' + m); };
+var toastAct = null; // the toast's action button (Undo), if any
+CK.toast = function (m, t, o) { toasts.push((t || 'success') + ': ' + m); toastAct = o && o.fn; };
 var mounts = {};
 CK.registerTool = function (id, fn) { mounts[id] = fn; };
-['hash', 'checksum', 'jwt', 'text', 'encode', 'fileview', 'cipher', 'keyx', 'markdown', 'qr', 'x509', 'kdf', 'passhash', 'totp', 'signature'].forEach(function (t) { load('assets/js/tools/' + t + '.js'); });
+['hash', 'checksum', 'jwt', 'text', 'encode', 'fileview', 'metadata', 'cipher', 'keyx', 'markdown', 'qr', 'x509', 'kdf', 'passhash', 'totp', 'signature'].forEach(function (t) { load('assets/js/tools/' + t + '.js'); });
 
 function all(n, out) { out = out || []; out.push(n); n.children.forEach(function (c) { all(c, out); }); return out; }
 function mount(id) {
@@ -613,6 +614,94 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   ok(fvKid().tagName === 'PRE' && /PNG/.test(fvKid().textContent), 'file viewer: View Text shows the bytes as text');
   set(FV.field('View'), 'preview');
   ok(fvKid().tagName === 'IMG', 'file viewer: View Preview shows the image again');
+
+  /* File Metadata: reads, edits, removes and cleans; every change is read back from the rewritten bytes */
+  var MD = mount('metadata'), mdPick = all(MD.root).filter(function (n) { return n.attrs.type === 'file'; })[0], mdOut = null, dl0 = CK.download;
+  var mdName = function () { return MD.byClass('sel-name').children[0].textContent.trim(); };
+  var mdNodes = function (c) { return all(MD.byClass('mt-list')).filter(function (n) { return n.className === c; }); };
+  var mdRow = function (label) { return mdNodes('mt-row').filter(function (r) { return r.children[0].textContent === label; })[0]; };
+  var mdVal = function (label) { var r = mdRow(label); return r && (r.children[1].tagName === 'INPUT' ? r.children[1].value : r.children[1].textContent); };
+  var mdGroups = function () { return mdNodes('mt-group').map(function (g) { return g.children[0].children[0].textContent; }); };
+  var mdLoad = async function (bytes, name) { MD.byTitle('Clear').fire('click'); mdPick.files = [new File([bytes], name)]; mdPick.fire('change'); await until(function () { return !/^(File Metadata|Reading\.\.\.)$/.test(mdName()); }); };
+  var mdDo = async function (fire) { var n = toasts.length; fire(); await until(function () { return toasts.length > n && !/^Reading/.test(mdName()); }); await sleep(20); };
+  var mdEdit = function (label, v) { return mdDo(function () { var i = mdRow(label).children[1]; i.value = v; i.fire('change'); }); };
+  var mdRemove = function (label) { return mdDo(function () { mdRow(label).children[2].fire('click'); }); };
+  var mdAdd = function (key, v) { return mdDo(function () { var a = MD.byClass('mt-add'); a.children[0].value = key; a.children[1].value = v; a.children[2].fire('click'); }); };
+  var mdClean = function () { return mdDo(function () { MD.byTitle('Strip').fire('click'); }); };
+  var mdSave = function () { mdOut = null; MD.byTitle('Download').fire('click'); return Buffer.from(mdOut); };
+  CK.download = function (b) { mdOut = b; };
+  var jpg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/4QC8RXhpZgAATU0AKgAAAAgABAEPAAIAAAAGAAAAPgESAAMAAAABAAYAAAE7AAIAAAAJAAAARIglAAQAAAABAAAATgAAAABDYW5vbgBKYW5lIERvZQAAAAQAAQACAAAAAk4AAAAAAgAFAAAAAwAAAIQAAwACAAAAAlcAAAAABAAFAAAAAwAAAJwAAAAAAAAAMwAAAAEAAAAeAAAAAQAAABkAAAACAAAAAAAAAAEAAAAHAAAAAQAAAY8AAAAK//4ABGhp/9sAQwAoHB4jHhkoIyEjLSsoMDxkQTw3Nzx7WF1JZJGAmZaPgIyKoLTmw6Cq2q2KjMj/y9ru9f///5vB////+v/m/f/4/9sAQwErLS08NTx2QUF2+KWMpfj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4/8AAEQgAAQABAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/aAAwDAQACEQMRAD8AZRRRWB2H/9lUUkFJTA==', 'base64');
+  var jpgScan = jpg.subarray(jpg.indexOf(Buffer.from([0xFF, 0xDA])), jpg.length - 5); // the image itself: unchanged by every edit
+  await mdLoad(jpg, 'photo.jpg');
+  ok(mdName() === 'JPEG image' && mdVal('Artist') === 'Jane Doe' && mdVal('Camera make') === 'Canon' && mdVal('Orientation') === 'Rotated 90° clockwise', 'metadata: JPEG EXIF fields read with names and meanings');
+  ok(mdVal('Position') === '51.503472, -0.127750' && mdVal('Comment') === 'hi' && mdVal('Hidden data') === '5 bytes', 'metadata: GPS position in decimal degrees, comment, and data after the image');
+  ok(/includes a GPS location/.test(MD.byClass('sel-desc').textContent), 'metadata: the summary warns about a GPS location');
+  await mdEdit('Artist', 'Ann ✓'); await mdRemove('Camera make'); await mdAdd('exif:33432', 'CC-BY');
+  ok(mdVal('Artist') === 'Ann ✓' && !mdRow('Camera make') && mdVal('Copyright') === 'CC-BY' && mdVal('Position'), 'metadata: EXIF edit, remove and add are read back from the new file, other fields kept');
+  var jEd = mdSave();
+  ok(jEd.indexOf(jpgScan) > 0, 'metadata: the edited JPEG keeps the image data byte for byte');
+  await mdClean();
+  ok(mdGroups().join() === 'EXIF' && mdVal('Orientation') && !mdRow('Artist') && !mdRow('Comment') && !mdRow('Hidden data') && /kept: Orientation/.test(last()), 'metadata: Strip keeps only the orientation by default');
+  var jCl = mdSave();
+  ok(jCl.indexOf(jpgScan) > 0 && jCl.indexOf('Jane') < 0 && jCl.indexOf('Ann') < 0 && jCl.indexOf('TRAIL') < 0, 'metadata: the cleaned JPEG holds no trace of the old values');
+  MD.root.className = 'tool'; // Reset gets its Undo inside a tool
+  MD.byTitle('Reset').fire('click');
+  ok(mdName() === 'File Metadata' && !mdNodes('mt-row').length && /Reset complete/.test(last()), 'metadata: Reset clears the file');
+  await mdDo(function () { toastAct(); });
+  ok(mdName() === 'JPEG image' && mdVal('Orientation') && !mdRow('Artist') && /changed/.test(MD.byClass('sel-desc').textContent), 'metadata: Undo after Reset brings back the file with its changes');
+  // Numbers, the EXIF user comment and XMP values edit too; a number field refuses text
+  await mdLoad(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/4QBYRXhpZgAATU0AKgAAAAgAAgEaAAUAAAABAAAAJodpAAQAAAABAAAALgAAAAAAAABIAAAAAQABkoYAAQAAABAAAABAAAAAAEFTQ0lJAAAAb2xkIG5vdGX/4QFiaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwA8eDp4bXBtZXRhIHhtbG5zOng9ImFkb2JlOm5zOm1ldGEvIj48cmRmOlJERiB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiPjxyZGY6RGVzY3JpcHRpb24geG1sbnM6cGRmPSJodHRwOi8vbnMuYWRvYmUuY29tL3BkZi8xLjMvIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iIHBkZjpBdXRob3I9IkphbmUiPjxkYzpzdWJqZWN0PjxyZGY6QmFnPjxyZGY6bGk+YTwvcmRmOmxpPjwvcmRmOkJhZz48L2RjOnN1YmplY3Q+PC9yZGY6RGVzY3JpcHRpb24+PC9yZGY6UkRGPjwveDp4bXBtZXRhPv/bAEMAKBweIx4ZKCMhIy0rKDA8ZEE8Nzc8e1hdSWSRgJmWj4CMiqC05sOgqtqtiozI/8va7vX///+bwf////r/5v3/+P/bAEMBKy0tPDU8dkFBdviljKX4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+P/AABEIAAEAAQMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJCgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AGUUUVZB/9k=', 'base64'), 'xmp.jpg');
+  await mdEdit('Horizontal resolution', 'abc');
+  ok(/error: Type a number/.test(last()) && mdVal('Horizontal resolution') === '72', 'metadata: a number field refuses text and keeps its value');
+  await mdEdit('Horizontal resolution', '300.5'); await mdEdit('User comment', 'Señor ✓'); await mdEdit('pdf:Author', 'Ann "A" <b>'); await mdEdit('Keywords (dc:subject)', 'x; y');
+  var xOut = mdSave().toString('latin1');
+  ok(mdVal('Horizontal resolution') === '300.5' && mdVal('User comment') === 'Señor ✓' && mdVal('pdf:Author') === 'Ann "A" <b>' && mdVal('Keywords (dc:subject)') === 'x; y', 'metadata: EXIF number, user comment and XMP values edited and read back');
+  ok(xOut.indexOf('pdf:Author="Ann &quot;A&quot; &lt;b&gt;"') > 0 && xOut.indexOf('<rdf:li>x</rdf:li><rdf:li>y</rdf:li>') > 0 && xOut.indexOf('UNICODE') > 0, 'metadata: XMP values are escaped in place and a list takes "a; b" as items');
+  await mdRemove('pdf:Author');
+  ok(!mdRow('pdf:Author') && mdVal('Keywords (dc:subject)') === 'x; y', 'metadata: one XMP property removed, the rest kept');
+
+
+  // PNG: text chunks are added with a valid checksum, and Unicode goes into iTXt
+  await mdLoad(png, 'dot.png');
+  ok(mdName() === 'PNG image' && /No metadata/.test(MD.byClass('sel-desc').textContent), 'metadata: a bare PNG has no metadata');
+  await mdAdd('png:Author', 'Jane'); await mdAdd('png:Title', 'Café ☕');
+  var pOut = mdSave(), pBad = [];
+  for (var pp = 8; pp < pOut.length;) { var pn = pOut.readUInt32BE(pp); if (require('zlib').crc32(pOut.subarray(pp + 4, pp + 8 + pn)) !== pOut.readUInt32BE(pp + 8 + pn)) pBad.push(pOut.toString('latin1', pp + 4, pp + 8)); pp += 12 + pn; }
+  ok(mdVal('Author') === 'Jane' && mdVal('Title') === 'Café ☕' && pOut.indexOf('iTXtTitle') > 0 && !pBad.length, 'metadata: PNG text chunks added with valid CRCs' + (pBad.length ? ' (bad: ' + pBad + ')' : ''));
+
+  // PDF: an incremental update, with the earlier values blanked in place
+  var pdfObjs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >>', '<< /Title (Secret plan) /Author (Jane Doe) >>'];
+  var pdf = '%PDF-1.4\n', pdfOff = [];
+  pdfObjs.forEach(function (o, i) { pdfOff.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+  pdf += 'xref\n0 5\n0000000000 65535 f\r\n' + pdfOff.map(function (o) { return ('000000000' + o).slice(-10) + ' 00000 n\r\n'; }).join('') + 'trailer\n<< /Size 5 /Root 1 0 R /Info 4 0 R >>\nstartxref\n' + pdf.length + '\n%%EOF\n';
+  await mdLoad(Buffer.from(pdf, 'latin1'), 'plan.pdf');
+  ok(mdName() === 'PDF document' && mdVal('Title') === 'Secret plan' && mdVal('Author') === 'Jane Doe', 'metadata: PDF document information read');
+  await mdEdit('Title', 'Público'); await mdRemove('Author');
+  var pdfOut = mdSave().toString('latin1');
+  ok(mdVal('Title') === 'Público' && !mdRow('Author') && pdfOut.indexOf('Jane') < 0 && pdfOut.indexOf('Secret') < 0 && /\/Prev \d+/.test(pdfOut) && pdfOut.indexOf(pdf.slice(0, pdfOff[3])) === 0, 'metadata: PDF edits are an update after the untouched original, old values blanked');
+
+  // Word: properties inside the ZIP, rewritten and read back
+  var docx = Buffer.from('UEsDBBQAAAAIAL2Jgl3dWoYNDwAAAA0AAAARAAAAd29yZC9kb2N1bWVudC54bWyzKbdKyU8uzU3NK9G3AwBQSwMEFAAAAAgAvYmCXYG6wyNUAAAAeQAAABEAAABkb2NQcm9wcy9jb3JlLnhtbLNJLrBKzi9KDSjKL0gtKslMLVaoyM3JK7ZKLrBVqlCCclKSbZUqlexsUpKtSjJLclLtAo1t9OEckHByUWpiSX6RnVdiXqqCS34qWBomaKOPYYsdAFBLAQIUABQAAAAIAL2Jgl3dWoYNDwAAAA0AAAARAAAAAAAAAAAAAACAAQAAAAB3b3JkL2RvY3VtZW50LnhtbFBLAQIUABQAAAAIAL2Jgl2BusMjVAAAAHkAAAARAAAAAAAAAAAAAACAAT4AAABkb2NQcm9wcy9jb3JlLnhtbFBLBQYAAAAAAgACAH4AAADBAAAAAAA=', 'base64');
+  await mdLoad(docx, 'report.docx');
+  ok(mdName() === 'Word document' && mdVal('Title') === 'Q3' && mdVal('Author') === 'Jane Doe', 'metadata: Word document properties read from the ZIP');
+  await mdEdit('Title', 'A <b> & c'); await mdAdd('docProps/core.xml|cp:keywords', 'k1');
+  ok(mdVal('Title') === 'A <b> & c' && mdVal('Keywords') === 'k1' && mdVal('Author') === 'Jane Doe', 'metadata: Word properties edited and added, with XML escaping');
+  await mdClean();
+  ok(/No metadata/.test(MD.byClass('sel-desc').textContent) && mdSave().indexOf('Jane') < 0, 'metadata: Word Strip empties the properties');
+
+  // MP3: an ID3 version 2.3 tag in front of the audio
+  var id3f = function (id, s) { return Buffer.concat([Buffer.from(id), Buffer.from([0, 0, 0, s.length + 1, 0, 0, 0]), Buffer.from(s, 'latin1')]); };
+  var id3b = Buffer.concat([id3f('TIT2', 'Song'), id3f('TPE1', 'Jane Doe')]), mp3Audio = Buffer.from([0xFF, 0xFB, 0x90, 0x64, 1, 2, 3, 4]);
+  await mdLoad(Buffer.concat([Buffer.from('ID3'), Buffer.from([3, 0, 0, 0, 0, 0, id3b.length]), id3b, mp3Audio]), 'song.mp3');
+  ok(mdName() === 'MP3 audio' && mdVal('Title') === 'Song' && mdVal('Artist') === 'Jane Doe', 'metadata: MP3 ID3 tags read');
+  await mdEdit('Title', 'Né'); await mdAdd('id3:TALB', 'Album');
+  ok(mdVal('Title') === 'Né' && mdVal('Album') === 'Album' && mdVal('Artist') === 'Jane Doe', 'metadata: ID3 frames edited and added');
+  await mdClean();
+  ok(mdSave().equals(mp3Audio), 'metadata: MP3 Strip leaves only the audio');
+
+  await mdLoad(Buffer.from('just some text'), 'notes.txt');
+  ok(mdName() === 'Unsupported file' && /JPEG, PNG/.test(mdNodes('mt-note')[0].textContent), 'metadata: an unsupported file lists the supported types');
+  CK.download = dl0;
 
   /* Tools load on first open: every tool has a script, and lists each library its code uses */
   var appSrc = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8'), libGaps = [];
