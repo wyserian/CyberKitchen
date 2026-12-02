@@ -167,17 +167,8 @@
       if (d && d.__ck === 'console') log(d.t, d.m);
     });
 
-    function doOpen() {
-      // The new tab is the same host page as the preview, so the code runs sandboxed, never as CyberKitchen
-      var w = window.open('assets/preview.html', '_blank');
-      if (!w) { ctx.toast('Allow pop-ups to open the page in a new tab', 'warn'); return; }
-      var doc = page();
-      window.addEventListener('message', function onReady(e) {
-        if (e.source !== w || !e.data || !e.data.ckReady) return;
-        window.removeEventListener('message', onReady);
-        w.postMessage({ ckPreview: doc }, ORIGIN);
-      });
-    }
+    // The new tab is the same host page as the preview, so the code runs sandboxed, never as CyberKitchen
+    function doOpen() { CK.openSandboxed(page()); }
     function doShare() { CK.share('html', { html: srcP.html.ta.value, css: srcP.css.ta.value, js: srcP.js.ta.value, auto: autoCb.checked ? 1 : 0 }); }
     function doReset() {
       LANGS.forEach(function (l) { srcP[l.id].ta.value = ''; });

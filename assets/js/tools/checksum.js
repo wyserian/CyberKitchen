@@ -15,11 +15,6 @@
   var GROUPS = ALGOS.map(function (a) { return a.group; }).filter(function (g, i, all) { return all.indexOf(g) === i; });
   function get(id) { for (var i = 0; i < ALGOS.length; i++) if (ALGOS[i].id === id) return ALGOS[i]; return null; }
 
-  function fmtSize(n) {
-    var u = ['bytes', 'KB', 'MB', 'GB'], i = 0, v = n;
-    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-    return (i ? v.toFixed(v < 10 ? 2 : 1) + ' ' + u[i] + ' (' + n.toLocaleString() + ' bytes)' : n.toLocaleString() + ' bytes');
-  }
   // Published checksum -> lowercase hex, or null. Accepts a bare hash (hex or
   // Base64), GNU "hash  filename" and BSD "ALGO (file) = hash" lines.
   function parseExpected(v) {
@@ -96,7 +91,7 @@
       } else {
         var nm = el('span', { class: 'cs-name' }); nm.textContent = file.name; drop.appendChild(nm);
         var meta = el('span', { class: 'cs-meta' });
-        meta.textContent = fmtSize(file.size) + (file.type ? ' · ' + file.type : '') + (file.lastModified ? ' · ' + new Date(file.lastModified).toLocaleString() : '');
+        meta.textContent = CK.fmtSize(file.size) + (file.type ? ' · ' + file.type : '') + (file.lastModified ? ' · ' + new Date(file.lastModified).toLocaleString() : '');
         drop.appendChild(meta);
         drop.appendChild(el('span', { class: 'cs-hint' }, state === 'busy' ? 'Hashing...' : 'Click or drop to choose another file'));
       }

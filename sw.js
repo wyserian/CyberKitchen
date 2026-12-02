@@ -5,7 +5,7 @@
    navigations fall back to the app shell when offline.
    Relative paths keep it working under any base path (e.g. /CyberKitchen/).
 */
-var CACHE = 'cyberkitchen-v50';
+var CACHE = 'cyberkitchen-v51';
 var ASSETS = [
   './',
   'index.html',
@@ -23,6 +23,7 @@ var ASSETS = [
   'assets/js/vendor/qrcode.min.js',
   'assets/js/vendor/noble.min.js',
   'assets/js/tools/encode.js',
+  'assets/js/tools/fileview.js',
   'assets/js/tools/number.js',
   'assets/js/tools/classical.js',
   'assets/js/tools/password.js',

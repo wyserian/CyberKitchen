@@ -232,6 +232,26 @@ var CK = (function () {
     toast('Download started', 'success');
   }
 
+  // 1536 -> '1.50 KB (1,536 bytes)'
+  function fmtSize(n) {
+    var u = ['bytes', 'KB', 'MB', 'GB'], i = 0, v = n;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return (i ? v.toFixed(v < 10 ? 2 : 1) + ' ' + u[i] + ' (' + n.toLocaleString() + ' bytes)' : n.toLocaleString() + ' bytes');
+  }
+
+  /* Open an HTML page in a new tab inside assets/preview.html, whose sandboxed frame runs it
+     with no access to CyberKitchen or its storage */
+  function openSandboxed(doc) {
+    var w = window.open('assets/preview.html', '_blank');
+    if (!w) { toast('Allow pop-ups to open the page in a new tab', 'warn'); return; }
+    var origin = location.origin === 'null' ? '*' : location.origin; // file:// pages have an opaque origin
+    window.addEventListener('message', function onReady(e) {
+      if (e.source !== w || !e.data || !e.data.ckReady) return;
+      window.removeEventListener('message', onReady);
+      w.postMessage({ ckPreview: doc }, origin);
+    });
+  }
+
   /* Tool registry */
   var _tools = [];          // manifest: {id,label,category,tag,icon,keys,libs}; keys = extra search words, libs = scripts the tool needs
   var _categoryOrder = [];
@@ -566,7 +586,7 @@ var CK = (function () {
 
   return {
     boot: boot, defineTools: defineTools, registerTool: registerTool,
-    toast: toast, copy: copy, paste: paste, download: download,
+    toast: toast, copy: copy, paste: paste, download: download, fmtSize: fmtSize, openSandboxed: openSandboxed,
     el: el, iconSvg: iconSvg, flashVerify: flashVerify, clearVerify: clearVerify, attachStrength: attachStrength,
     share: share, sharedState: sharedState, rememberSettings: rememberSettings, toHex: toHex, hexToBytes: hexToBytes, b64: b64, unb64: unb64, b64u: b64u, b64uEnc: b64uEnc, b64uDec: b64uDec,
     pem: pem, unpem: unpem, cat: cat, later: later, textBytes: textBytes, detectFmt: detectFmt, fmtByteLen: fmtByteLen, fmtLabel: fmtLabel,

@@ -15,6 +15,9 @@
   function b64enc(s) { return CK.b64(s2b(s)); }
   function b64dec(s) { return b2s(CK.unb64(s)); }
 
+  // Text decoders return bytes (the File Viewer reuses them); txt() turns them into UTF-8 text
+  function txt(dec) { return function (s) { return b2s(dec(s)); }; }
+
   /* Base32 RFC 4648 */
   var B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   function base32enc(s) {
@@ -27,7 +30,7 @@
   function base32dec(s) {
     s = s.toUpperCase().replace(/=+$/, ''); var out = [], buf = 0, bits = 0;
     for (var i = 0; i < s.length; i++) { var v = B32.indexOf(s[i]); if (v < 0) continue; buf = (buf << 5) | v; bits += 5; if (bits >= 8) { out.push((buf >>> (bits - 8)) & 255); bits -= 8; } }
-    return b2s(new Uint8Array(out));
+    return new Uint8Array(out);
   }
 
   /* Base58 (Bitcoin) */
@@ -43,7 +46,7 @@
     s = s.trim(); var bytes = [0], i, j;
     for (i = 0; i < s.length; i++) { var v = B58.indexOf(s[i]); if (v < 0) throw new Error('Invalid Base58 char: ' + s[i]); var carry = v; for (j = 0; j < bytes.length; j++) { carry += bytes[j] * 58; bytes[j] = carry & 255; carry >>= 8; } while (carry) { bytes.push(carry & 255); carry >>= 8; } }
     for (i = 0; i < s.length && s[i] === B58[0]; i++) bytes.push(0);
-    return b2s(new Uint8Array(bytes.reverse()));
+    return new Uint8Array(bytes.reverse());
   }
 
   /* Base62 */
@@ -53,9 +56,9 @@
     if (n === 0n) return '0'; var r = ''; while (n > 0n) { r = B62[Number(n % 62n)] + r; n = n / 62n; } return r;
   }
   function base62dec(s) {
-    s = s.trim(); if (!s) return ''; var n = 0n;
+    s = s.trim(); if (!s) return new Uint8Array(0); var n = 0n;
     for (var i = 0; i < s.length; i++) { var v = B62.indexOf(s[i]); if (v < 0) throw new Error('Invalid Base62 char'); n = n * 62n + BigInt(v); }
-    var h = n.toString(16); if (h.length % 2) h = '0' + h; return b2s(hexToBytes(h));
+    var h = n.toString(16); if (h.length % 2) h = '0' + h; return hexToBytes(h);
   }
 
   /* ASCII85 / Base85 */
@@ -79,7 +82,7 @@
       var bytes = [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
       for (var m = 0; m < 4 - pad; m++) out.push(bytes[m]);
     }
-    return b2s(new Uint8Array(out));
+    return new Uint8Array(out);
   }
 
   /* UUEncode */
@@ -107,7 +110,7 @@
         if (j++ < len) out.push(((c & 3) << 6) | d);
       }
     });
-    return b2s(new Uint8Array(out));
+    return new Uint8Array(out);
   }
 
   /* Radix (per UTF-8 byte) */
@@ -154,18 +157,18 @@
   function atbash(s) { return s.replace(/[a-z]/gi, function (c) { return c <= 'Z' ? String.fromCharCode(90 - (c.charCodeAt(0) - 65)) : String.fromCharCode(122 - (c.charCodeAt(0) - 97)); }); }
 
   function qpEnc(s) { var b = s2b(s), r = ''; for (var i = 0; i < b.length; i++) { var c = b[i]; if (c === 61) r += '=3D'; else if ((c >= 33 && c <= 126) || c === 32 || c === 9) r += String.fromCharCode(c); else r += '=' + c.toString(16).toUpperCase().padStart(2, '0'); } return r; }
-  function qpDec(s) { s = s.replace(/=\r?\n/g, ''); var out = []; for (var i = 0; i < s.length; i++) { if (s[i] === '=') { out.push(parseInt(s.substr(i + 1, 2), 16)); i += 2; } else out.push(s.charCodeAt(i)); } return b2s(new Uint8Array(out)); }
+  function qpDec(s) { s = s.replace(/=\r?\n/g, ''); var out = []; for (var i = 0; i < s.length; i++) { if (s[i] === '=') { out.push(parseInt(s.substr(i + 1, 2), 16)); i += 2; } else out.push(s.charCodeAt(i)); } return new Uint8Array(out); }
 
   /* Encoding registry */
   var LIST = [
     { id: 'base64', label: 'Base64', group: 'Bases', badge: 'RFC4648', desc: 'Standard RFC 4648 Base64', enc: b64enc, dec: b64dec },
     { id: 'base64url', label: 'Base64URL', group: 'Bases', badge: 'RFC4648', desc: 'URL-safe Base64 (no + / =)', enc: CK.b64uEnc, dec: b64dec },
-    { id: 'base32', label: 'Base32', group: 'Bases', badge: 'RFC4648', desc: 'Base32 (A-Z 2-7)', enc: base32enc, dec: base32dec },
-    { id: 'base58', label: 'Base58', group: 'Bases', badge: 'BTC', desc: 'Base58 (Bitcoin alphabet)', enc: base58enc, dec: base58dec },
-    { id: 'base62', label: 'Base62', group: 'Bases', badge: 'Base62', desc: 'Base62 alphanumeric', enc: base62enc, dec: base62dec },
-    { id: 'ascii85', label: 'ASCII85', group: 'Bases', badge: 'Base85', desc: 'ASCII85 / Base85 (<~ ~>)', enc: a85enc, dec: a85dec },
+    { id: 'base32', label: 'Base32', group: 'Bases', badge: 'RFC4648', desc: 'Base32 (A-Z 2-7)', enc: base32enc, dec: txt(base32dec) },
+    { id: 'base58', label: 'Base58', group: 'Bases', badge: 'BTC', desc: 'Base58 (Bitcoin alphabet)', enc: base58enc, dec: txt(base58dec) },
+    { id: 'base62', label: 'Base62', group: 'Bases', badge: 'Base62', desc: 'Base62 alphanumeric', enc: base62enc, dec: txt(base62dec) },
+    { id: 'ascii85', label: 'ASCII85', group: 'Bases', badge: 'Base85', desc: 'ASCII85 / Base85 (<~ ~>)', enc: a85enc, dec: txt(a85dec) },
     { id: 'hex', label: 'Hex', group: 'Bases', badge: 'Base16', desc: 'Hexadecimal', enc: function (s) { return bytesToHex(s2b(s)); }, dec: function (s) { return b2s(hexToBytes(s)); } },
-    { id: 'uuencode', label: 'UUEncode', group: 'Bases', badge: 'UU', desc: 'Unix-to-Unix encoding', enc: uuenc, dec: uudec },
+    { id: 'uuencode', label: 'UUEncode', group: 'Bases', badge: 'UU', desc: 'Unix-to-Unix encoding', enc: uuenc, dec: txt(uudec) },
 
     { id: 'binary', label: 'Binary', group: 'Radix', badge: 'Base2', desc: '8-bit binary per byte', enc: radixEnc(2, 8), dec: radixDec(2) },
     { id: 'octal', label: 'Octal', group: 'Radix', badge: 'Base8', desc: 'Octal per byte', enc: radixEnc(8, 3), dec: radixDec(8) },
@@ -186,8 +189,9 @@
     { id: 'rot13', label: 'ROT13', group: 'Text', badge: 'Cipher', desc: 'ROT13 letter rotation', enc: rot13, dec: rot13 },
     { id: 'rot47', label: 'ROT47', group: 'Text', badge: 'Cipher', desc: 'ROT47 ASCII rotation', enc: rot47, dec: rot47 },
     { id: 'atbash', label: 'Atbash', group: 'Text', badge: 'Cipher', desc: 'Atbash mirror cipher', enc: atbash, dec: atbash },
-    { id: 'qp', label: 'Quoted-P.', group: 'Text', badge: 'MIME', desc: 'Quoted-printable (MIME)', enc: qpEnc, dec: qpDec }
+    { id: 'qp', label: 'Quoted-P.', group: 'Text', badge: 'MIME', desc: 'Quoted-printable (MIME)', enc: qpEnc, dec: txt(qpDec) }
   ];
+  CK.byteDecoders = { base32: base32dec, base58: base58dec, base62: base62dec, ascii85: a85dec, uuencode: uudec, qp: qpDec };
   function getEnc(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
   var GROUP_ORDER = ['Bases', 'Radix', 'Web', 'Text'];
 

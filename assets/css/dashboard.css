@@ -372,6 +372,21 @@ input[type=range]::-moz-range-thumb{width:14px; height:14px; border-radius:50%; 
 .cs-drop .cs-meta{font-size:11px; color:var(--muted); font-family:'SF Mono','Consolas',monospace;}
 .cs-drop .cs-hint{font-size:11.5px; color:var(--muted);}
 
+/* File Viewer: the decoded file shown in place; text and hex dumps read from the top */
+.fv-view{flex:1; min-height:0; overflow:auto; display:flex; align-items:center; justify-content:center; padding:12px; background:var(--inset); border-radius:9px;}
+.fv-view.fv-doc{display:block;}
+/* Checkerboard behind images so transparent areas show */
+.fv-view img{max-width:100%; max-height:100%; object-fit:contain; background:repeating-conic-gradient(var(--inset2) 0 25%, transparent 0 50%) 0 0/16px 16px;}
+.fv-view video{max-width:100%; max-height:100%;}
+.fv-view audio{width:100%;}
+/* Pages and PDFs fill the panel edge to edge: no inset padding around a frame of their own */
+.fv-view.fv-fill{padding:0; overflow:hidden;}
+.fv-view iframe{align-self:stretch; width:100%; min-height:360px; border:0; border-radius:inherit; background:#fff;}
+.fv-view pre{margin:0; font-family:'SF Mono','Fira Code','Consolas',monospace; font-size:12px; line-height:1.6; color:var(--txt); white-space:pre-wrap; word-break:break-all;}
+.fv-view pre.fv-dump{white-space:pre; word-break:normal;}
+.fv-msg{margin:0 0 10px; font-size:13px; color:var(--muted); text-align:center;}
+.fv-font{font-size:26px; line-height:1.45; white-space:pre-wrap; text-align:center; color:var(--txt);}
+
 /* HTML Viewer: sandboxed preview frame and captured console */
 .html-frame{flex:1; width:100%; min-height:240px; border:1px solid var(--bdr); border-radius:9px; background:#fff;}
 .html-console{border:none; border-radius:9px; background:var(--inset); display:flex; flex-direction:column; max-height:150px; flex-shrink:0;}

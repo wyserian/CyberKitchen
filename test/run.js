@@ -65,7 +65,7 @@ var toasts = [];
 CK.toast = function (m, t) { toasts.push((t || 'success') + ': ' + m); };
 var mounts = {};
 CK.registerTool = function (id, fn) { mounts[id] = fn; };
-['hash', 'checksum', 'jwt', 'text', 'encode', 'cipher', 'keyx', 'markdown', 'qr', 'x509', 'kdf', 'passhash', 'totp', 'signature'].forEach(function (t) { load('assets/js/tools/' + t + '.js'); });
+['hash', 'checksum', 'jwt', 'text', 'encode', 'fileview', 'cipher', 'keyx', 'markdown', 'qr', 'x509', 'kdf', 'passhash', 'totp', 'signature'].forEach(function (t) { load('assets/js/tools/' + t + '.js'); });
 
 function all(n, out) { out = out || []; out.push(n); n.children.forEach(function (c) { all(c, out); }); return out; }
 function mount(id) {
@@ -521,10 +521,65 @@ var hex = function (b) { return Buffer.from(b).toString('hex'); };
   S.byTitle('Detect').fire('click');
   ok(/Detected Falcon-512 public key/.test(last()), 'signatures: Detect recognises a raw Falcon-512 key by its size');
 
+  /* File Viewer: every input format gives back the same bytes, and the type comes from the leading bytes */
+  var FV = mount('fileview'), fvIn = FV.tas[0];
+  var fvName = function () { return FV.byClass('sel-name').children[0].textContent.trim(); };
+  var fvDesc = function () { return FV.byClass('sel-desc').textContent; };
+  var fv = function (text, fmt) { set(fvIn, text); set(FV.field('Input format'), fmt || 'auto'); return fvName(); };
+  var png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'), pb = Array.from(png);
+  var h2 = function (b) { return ('0' + b.toString(16)).slice(-2); }, pngSize = png.length + ' bytes';
+  var b32 = function (b) { var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', r = '', buf = 0, bits = 0; b.forEach(function (x) { buf = (buf << 8) | x; bits += 8; while (bits >= 5) { r += A[(buf >>> (bits - 5)) & 31]; bits -= 5; } }); if (bits) r += A[(buf << (5 - bits)) & 31]; while (r.length % 8) r += '='; return r; };
+  var xxd = []; for (var xo = 0; xo < pb.length; xo += 16) { var xr = pb.slice(xo, xo + 16); xxd.push(('0000000' + xo.toString(16)).slice(-8) + ': ' + (xr.map(h2).join('').match(/.{1,4}/g).join(' ') + new Array(41).join(' ')).slice(0, 40) + '  ' + xr.map(function (b) { return b >= 32 && b < 127 ? String.fromCharCode(b) : '.'; }).join('')); }
+  var fvCases = [
+    ['Base64', png.toString('base64')],
+    ['Base64 / Base64URL', png.toString('base64url'), 'base64'],
+    ['Hexadecimal', png.toString('hex')],
+    ['Hexadecimal', pb.map(function (b) { return '\\x' + h2(b); }).join('')],
+    ['Hexadecimal', 'unsigned char png[] = {' + pb.map(function (b) { return '0x' + h2(b); }).join(', ') + '};'],
+    ['Hexadecimal', pb.map(h2).join(':').toUpperCase()],
+    ['Hex dump', xxd.join('\n')],
+    ['Binary', pb.map(function (b) { return ('0000000' + b.toString(2)).slice(-8); }).join(' ')],
+    ['Decimal bytes', '[' + pb.join(', ') + ']'],
+    ['Decimal bytes', pb.map(function (b) { return b > 127 ? b - 256 : b; }).join(', ')],
+    ['Octal bytes', pb.map(function (b) { return b.toString(8); }).join(' '), 'octal'],
+    ['Percent-encoding', pb.map(function (b) { return '%' + h2(b); }).join('')],
+    ['Data URI', 'data:image/png;base64,' + png.toString('base64')],
+    ['Escaped string', "b'" + pb.map(function (b) { return b >= 32 && b < 127 && b !== 39 && b !== 92 ? String.fromCharCode(b) : '\\x' + h2(b); }).join('') + "'"],
+    ['Base32', b32(pb)]
+  ];
+  var fvBad = [];
+  fvCases.forEach(function (c) {
+    var got = fv(c[1], c[2]);
+    if (got !== 'PNG image' || fvDesc().indexOf(pngSize) < 0 || fvDesc().indexOf('read as ' + c[0]) < 0) fvBad.push(c[0] + ' -> ' + got + ' | ' + fvDesc());
+  });
+  ok(fvBad.length === 0, 'file viewer: each input format decodes the PNG and is detected' + (fvBad.length ? ': ' + fvBad.join('; ') : ''));
+  ok(!FV.byTitle('Download').disabled && FV.byClass('fv-view').children[0].tagName === 'IMG', 'file viewer: an image is shown as an image and can be downloaded');
+  var fvTypes = [
+    ['%PDF-1.7\n%\xe2\xe3\n1 0 obj', 'text', 'PDF document'], ['{"a": [1, 2]}', 'auto', 'JSON'], ['<!doctype html><p>Hi</p>', 'auto', 'HTML page'],
+    ['<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>', 'auto', 'SVG image'], ['<?xml version="1.0"?><a/>', 'auto', 'XML document'],
+    ['504b0304140000000000' + Buffer.from('[Content_Types].xml word/document.xml').toString('hex'), 'hex', 'Word document'], ['504b030414000000', 'hex', 'ZIP archive'],
+    ['1f8b0800000000000003', 'hex', 'Gzip archive'], ['7f454c46020101000000', 'hex', 'ELF executable'], ['cafebabe00000034', 'hex', 'Java class file'],
+    ['000000206674797069736f6d', 'hex', 'MP4 video'], ['0000001c667479704d344120', 'hex', 'M4A audio'], ['52494646000000005745425056503820', 'hex', 'WebP image'],
+    ['data:text/csv,a%2Cb%0A1%2C2', 'auto', 'CSV'], ['just some words', 'auto', 'Plain text'], ['00ff10ee20dd', 'hex', 'Binary data']
+  ];
+  var fvTypeBad = fvTypes.filter(function (c) { return fv(c[0], c[1]) !== c[2]; }).map(function (c) { return c[2] + ' got ' + fvName(); });
+  ok(fvTypeBad.length === 0, 'file viewer: file types are named from their leading bytes' + (fvTypeBad.length ? ': ' + fvTypeBad.join('; ') : ''));
+  var rnd = require('crypto').randomBytes(300); rnd[0] = 0; fv(rnd.toString('hex'), 'hex');
+  var dumpTxt = FV.byClass('fv-dump').textContent;
+  ok(fv(dumpTxt, 'auto') === 'Binary data' && /300 bytes · read as Hex dump \(detected\)/.test(fvDesc()), 'file viewer: its own hex dump of unknown bytes reads back as the same bytes');
+  set(FV.field('File type'), 'txt'); fv(png.toString('base64'));
+  ok(fvName() === 'Plain text', 'file viewer: File type overrides the detected type');
+  set(FV.field('File type'), 'auto');
+  ok(fv('zz', 'hex') === 'Cannot read the input' && FV.byTitle('Download').disabled, 'file viewer: a value that is not in the chosen format is reported, and nothing can be saved');
+  var fvPick = all(FV.root).filter(function (n) { return n.attrs.type === 'file'; })[0];
+  fv('', 'auto'); fvPick.files = [new File([png], 'dot.png', { type: 'image/png' })]; fvPick.fire('change');
+  await until(function () { return fvName() === 'PNG image'; });
+  ok(fvIn.value === png.toString('base64') && FV.field('File name').value === 'dot.png', 'file viewer: a chosen file is shown, and its Base64 and name fill the fields');
+
   /* Tools load on first open: every tool has a script, and lists each library its code uses */
   var appSrc = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8'), libGaps = [];
   var USES = [[/\bNoble\b/, 'vendor/noble.min.js'], [/CryptoJS/, 'vendor/crypto-js.min.js'], [/\bHashLib\b/, 'vendor/hashlib.js'], [/dcodeIO/, 'vendor/bcrypt.min.js'],
-    [/\bargon2\./, 'vendor/argon2-bundled.min.js'], [/\bqrcode\(/, 'vendor/qrcode.min.js'], [/CK\.hashAlgos\.filter/, 'tools/hash.js']];
+    [/\bargon2\./, 'vendor/argon2-bundled.min.js'], [/\bqrcode\(/, 'vendor/qrcode.min.js'], [/CK\.hashAlgos\.filter/, 'tools/hash.js'], [/CK\.byteDecoders\[/, 'tools/encode.js']];
   (appSrc.match(/\{ id:'[^\n]*/g) || []).forEach(function (row) {
     var id = /id:'([\w-]+)'/.exec(row)[1], libs = (/libs:\[([^\]]*)\]/.exec(row) || [, ''])[1];
     var file = path.join(ROOT, 'assets/js/tools/' + id + '.js');
