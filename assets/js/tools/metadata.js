@@ -14,15 +14,11 @@
   var ENC = new TextEncoder(), cat = CK.cat, EMPTY = new Uint8Array(0);
 
   /* ---- Bytes and text ---- */
-  function lat(b, a, z) {
-    b = b.subarray(a || 0, z == null ? b.length : z);
-    var s = ''; for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
-    return s;
-  }
+  function lat(b, a, z) { return CK.latin1(b.subarray(a || 0, z == null ? b.length : z)); }
   function latBytes(s) { var o = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) o[i] = s.charCodeAt(i) & 255; return o; }
   function text(b) { try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return lat(b); } } // UTF-8, else Latin-1
   function cstr(b) { var z = b.indexOf(0); return text(z < 0 ? b : b.subarray(0, z)).trim(); }
-  function utf16(b, le) { return new TextDecoder(le ? 'utf-16le' : 'utf-16be').decode(b).replace(/^﻿/, ''); }
+  function utf16(b, le) { return new TextDecoder(le ? 'utf-16le' : 'utf-16be').decode(b).replace(/^\uFEFF/, ''); }
   function u16(s, le) { var o = u16le(s); if (!le) for (var i = 0; i < o.length; i += 2) { var x = o[i]; o[i] = o[i + 1]; o[i + 1] = x; } return o; }
   function u16le(s) { var o = new Uint8Array(s.length * 2); for (var i = 0; i < s.length; i++) { o[2 * i] = s.charCodeAt(i) & 255; o[2 * i + 1] = s.charCodeAt(i) >> 8; } return o; }
   function rd16(b, o, le) { return le ? b[o] | b[o + 1] << 8 : b[o] << 8 | b[o + 1]; }
@@ -31,7 +27,6 @@
   function w32(n, le) { var a = [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255]; return le ? a.reverse() : a; }
   function hex4(n) { return ('000' + n.toString(16).toUpperCase()).slice(-4); }
   function round(v) { return Math.round(v * 10000) / 10000; }
-  function inflate(b, fmt) { return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(fmt || 'deflate'))).arrayBuffer().then(function (x) { return new Uint8Array(x); }); }
   function xmlEsc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function xmlUnesc(s) {
     return s.replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCodePoint(parseInt(h, 16)); }).replace(/&#(\d+);/g, function (m, d) { return String.fromCodePoint(+d); })
@@ -40,9 +35,20 @@
   var CRC_T = (function () { var t = new Int32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c; } return t; })();
   function crc32(b) { var c = -1; for (var i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }
 
-  // Rows and groups shown in the list. A row with a ref can be removed; editable rows hold text.
+  // Rows and groups shown in the list: a row or group with a ref can be removed, an editable row changed
   function rw(label, value, ref, editable) { return { label: label, value: value == null ? '' : String(value), ref: ref, editable: !!(ref && editable) }; }
   function grp(title, rows, ref, note) { return { title: title, rows: rows, ref: ref, note: note }; }
+  // Lists of segments, chunks or frames are rewritten, never changed in place
+  function where(k, v) { return function (x) { return x[k] === v; }; }
+  // The list with item in place of the first entry matching isOld (null drops it), else inserted before the first entry matching before (or at the end)
+  function put(list, isOld, item, before) {
+    var i = list.findIndex(isOld), j = i >= 0 ? i : before ? list.findIndex(before) : -1;
+    if (i < 0 && !item) return list;
+    list = list.slice(); list.splice(j < 0 ? list.length : j, i >= 0 ? 1 : 0, item);
+    return list.filter(Boolean);
+  }
+  function swap(list, old, item) { return put(list, function (x) { return x === old; }, item); }
+  function none() { return false; }
 
   /* ---- XMP: name and value pairs; a name found once can be edited or removed inside the packet ---- */
   var XMP_LABELS = { 'dc:title': 'Title', 'dc:creator': 'Creator', 'dc:description': 'Description', 'dc:rights': 'Copyright', 'dc:subject': 'Keywords',
@@ -108,7 +114,7 @@
     16: 'Direction reference', 17: 'Direction', 18: 'Map datum', 23: 'Bearing reference', 24: 'Bearing', 27: 'Positioning method', 29: 'Date (UTC)', 31: 'Horizontal error' };
   var ORIENT = { 1: 'Normal', 2: 'Mirrored', 3: 'Rotated 180°', 4: 'Mirrored and rotated 180°', 5: 'Mirrored and rotated 90° anticlockwise',
     6: 'Rotated 90° clockwise', 7: 'Mirrored and rotated 90° clockwise', 8: 'Rotated 90° anticlockwise' };
-  // Fields that can be added: [key, tag, IFD, label]
+  // Fields that can be added: [tag, IFD]
   var EXIF_ADD = [[0x010E, 'ifd0'], [0x013B, 'ifd0'], [0x8298, 'ifd0'], [0x9C9B, 'ifd0'], [0x9C9E, 'ifd0'], [0x9C9C, 'ifd0'], [0x9C9F, 'ifd0'],
     [0x010F, 'ifd0'], [0x0110, 'ifd0'], [0x0131, 'ifd0'], [0x9003, 'exif'], [0x9286, 'exif']].map(function (a) { return { key: 'exif:' + a[0], tag: a[0], ifd: a[1], label: TAGS[a[0]] + ' (EXIF)' }; });
   var EXIF_BY_KEY = {}; EXIF_ADD.forEach(function (a) { EXIF_BY_KEY[a.key] = a; });
@@ -284,12 +290,16 @@
     else if (op.kind === 'group' && r.grp === 'thumb') { t.ifds.ifd1 = []; t.thumb = null; }
     else {
       var d = op.kind === 'add' ? EXIF_BY_KEY[op.key] : r, old = t.ifds[d.ifd].filter(function (e) { return e.tag === d.tag; })[0];
-      var nv = op.kind !== 'remove' && op.value ? exifValue(d.tag, old && numField(old) ? old.type : 0, op.value, t.le) : null;
+      var nv = op.kind !== 'remove' ? exifValue(d.tag, old && numField(old) ? old.type : 0, op.value, t.le) : null;
       t.ifds[d.ifd] = t.ifds[d.ifd].filter(function (e) { return e.tag !== d.tag; });
       if (nv) t.ifds[d.ifd].push({ tag: d.tag, type: nv.type, count: nv.count, raw: nv.raw });
     }
   }
-  function touchesExif(op) { return (op.ref && op.ref.src === 'exif') || (op.kind === 'add' && EXIF_BY_KEY[op.key]); }
+  // A changed copy of the EXIF model, or null when op leaves EXIF alone
+  function exifAfter(tiff, op) {
+    if (op.kind === 'clean' ? !tiff : !((op.ref && op.ref.src === 'exif') || (op.kind === 'add' && EXIF_BY_KEY[op.key]))) return null;
+    var t = tiff ? cloneTiff(tiff) : emptyTiff(); exifApply(t, op); return t;
+  }
 
   /* ---- ICC colour profile: its description ---- */
   function iccInfo(p) {
@@ -369,7 +379,7 @@
       segs.push({ m: m, d: d, kind: jpegKind(m, d) }); p += 2 + (b[p + 2] << 8 | b[p + 3]);
     }
     if (!rest) throw new Error('This JPEG is damaged (no image data)');
-    var end = jpegEnd(rest), tail = rest.subarray(end), groups = [], notes = [], tiff = null;
+    var end = jpegEnd(rest), tail = rest.subarray(end), groups = [], tiff = null;
     rest = rest.subarray(0, end);
     var of = function (k) { return segs.filter(function (s) { return s.kind === k; }); };
     var exifSeg = of('exif')[0];
@@ -395,26 +405,24 @@
     })));
     if (tail.length) groups.push(grp('Data after the image', [rw('Hidden data', trailing(tail), { src: 'tail' })]));
     return {
-      label: 'JPEG image', groups: groups, notes: notes, adds: EXIF_ADD.concat([{ key: 'com', label: 'Comment' }]),
+      label: 'JPEG image', groups: groups, notes: [], adds: EXIF_ADD.concat([{ key: 'com', label: 'Comment' }]),
       apply: function (op) {
-        var list = segs.slice(), t = tiff ? cloneTiff(tiff) : null, tl = tail, r = op.ref || {}, exif = false;
+        var list = segs, tl = tail, r = op.ref || {}, t = exifAfter(tiff, op);
+        var com = function (v) { return { m: 0xFE, kind: 'com', d: ENC.encode(v) }; };
         if (op.kind === 'clean') {
-          list = list.filter(function (s) { return /^(core|jfif|adobe|exif)$/.test(s.kind) || (op.keepIcc && s.kind === 'icc'); });
-          tl = EMPTY; if (t) { exifApply(t, op); exif = true; } else list = list.filter(function (s) { return s.kind !== 'exif'; });
-        } else if (touchesExif(op)) { t = t || emptyTiff(); exifApply(t, op); exif = true; }
-        else if (r.src === 'seg') list = list.filter(function (s) { return s !== r.seg; });
-        else if (r.src === 'xmp') list = list.map(function (s) { return s !== r.seg ? s : { m: 0xE1, kind: 'xmp', d: cat(latBytes(XMP_NS), xmpOut(op)) }; });
+          list = list.filter(function (s) { return /^(core|jfif|adobe)$/.test(s.kind) || (s.kind === 'exif' && tiff) || (op.keepIcc && s.kind === 'icc'); });
+          tl = EMPTY;
+        }
+        else if (r.src === 'seg') list = swap(list, r.seg, null);
+        else if (r.src === 'xmp') list = swap(list, r.seg, { m: 0xE1, kind: 'xmp', d: cat(latBytes(XMP_NS), xmpOut(op)) });
         else if (r.src === 'kinds') list = list.filter(function (s) { return r.kinds.indexOf(s.kind) < 0; });
         else if (r.src === 'tail') tl = EMPTY;
-        else if (r.src === 'com') list = list.map(function (s) { return s !== r.seg ? s : op.kind === 'set' && op.value ? { m: 0xFE, kind: 'com', d: ENC.encode(op.value) } : null; }).filter(Boolean);
-        else if (op.key === 'com') { var at = list.findIndex(function (s) { return s.kind === 'core'; }); list.splice(at < 0 ? list.length : at, 0, { m: 0xFE, kind: 'com', d: ENC.encode(op.value) }); }
-        if (exif) {
+        else if (r.src === 'com') list = swap(list, r.seg, op.kind === 'set' ? com(op.value) : null);
+        else if (op.key === 'com') list = put(list, none, com(op.value), where('kind', 'core'));
+        if (t) {
           var tb = writeTiff(t);
           if (tb && tb.length + 8 > 65535) { t.thumb = null; tb = writeTiff(t); } // too big for one segment: the thumbnail goes
-          if (tb && tb.length + 8 > 65535) throw new Error('The EXIF data is too large for a JPEG segment');
-          var seg = tb && { m: 0xE1, kind: 'exif', d: cat(latBytes('Exif\0\0'), tb) }, i = list.findIndex(function (s) { return s.kind === 'exif'; });
-          if (i >= 0) { if (seg) list[i] = seg; else list.splice(i, 1); }
-          else if (seg) { var j = list.findIndex(function (s) { return s.kind !== 'jfif'; }); list.splice(j < 0 ? list.length : j, 0, seg); }
+          list = put(list, where('kind', 'exif'), tb && { m: 0xE1, kind: 'exif', d: cat(latBytes('Exif\0\0'), tb) }, function (s) { return s.kind !== 'jfif'; });
         }
         return cat.apply(null, [[0xFF, 0xD8]].concat(list.map(function (s) {
           if (s.d.length + 2 > 65535) throw new Error('Too large for a JPEG segment (64 KB at most)');
@@ -435,9 +443,9 @@
   function pngText(c) {
     var d = c.d, z = d.indexOf(0), key = lat(d, 0, z);
     if (c.type === 'tEXt') return Promise.resolve({ key: key, value: lat(d, z + 1) });
-    if (c.type === 'zTXt') return inflate(d.subarray(z + 2)).then(function (x) { return { key: key, value: lat(x) }; });
+    if (c.type === 'zTXt') return CK.inflate(d.subarray(z + 2), 'deflate').then(function (x) { return { key: key, value: lat(x) }; });
     var p = d.indexOf(0, d.indexOf(0, z + 3) + 1) + 1, body = d.subarray(p); // iTXt: flag, method, language, translated keyword
-    return (d[z + 1] ? inflate(body) : Promise.resolve(body)).then(function (x) { return { key: key, value: text(x) }; });
+    return (d[z + 1] ? CK.inflate(body, 'deflate') : Promise.resolve(body)).then(function (x) { return { key: key, value: text(x) }; });
   }
   function parsePng(b) {
     var chunks = [], p = 8;
@@ -466,20 +474,17 @@
         label: 'PNG image', groups: groups, notes: [],
         adds: PNG_TEXT.map(function (k) { return { key: 'png:' + k, label: k + ' (text)' }; }).concat(EXIF_ADD),
         apply: function (op) {
-          var list = chunks.slice(), t = tiff ? cloneTiff(tiff) : null, tl = tail, r = op.ref || {}, exif = false;
-          var beforeData = function (c) { var i = list.findIndex(function (x) { return x.type === 'IDAT'; }); list.splice(i < 0 ? list.length - 1 : i, 0, c); };
+          var list = chunks, tl = tail, r = op.ref || {}, t = exifAfter(tiff, op);
+          var beforeData = function (c) { return c.type === 'IDAT' || c.type === 'IEND'; };
           if (op.kind === 'clean') {
             list = list.filter(function (c) { return !/^(tEXt|zTXt|iTXt|tIME|caBX)$/.test(c.type) && (op.keepIcc || c.type !== 'iCCP'); });
-            tl = EMPTY; if (t) { exifApply(t, op); exif = true; }
-          } else if (touchesExif(op)) { t = t || emptyTiff(); exifApply(t, op); exif = true; }
-          else if (r.src === 'xmp') list = list.map(function (c) { return c !== r.c ? c : { type: 'iTXt', d: cat(latBytes('XML:com.adobe.xmp'), [0, 0, 0, 0, 0], xmpOut(op)) }; });
-          else if (r.src === 'chunk') list = list.map(function (c) { return c !== r.c ? c : op.kind === 'set' && op.value ? pngTextChunk(r.key, op.value) : null; }).filter(Boolean);
-          else if (r.src === 'tail') tl = EMPTY;
-          else if (op.kind === 'add') beforeData(pngTextChunk(op.key.slice(4), op.value));
-          if (exif) {
-            var tb = writeTiff(t), i = list.findIndex(function (c) { return c.type === 'eXIf'; }), nc = tb && { type: 'eXIf', d: tb };
-            if (i >= 0) { if (nc) list[i] = nc; else list.splice(i, 1); } else if (nc) beforeData(nc);
+            tl = EMPTY;
           }
+          else if (r.src === 'xmp') list = swap(list, r.c, { type: 'iTXt', d: cat(latBytes('XML:com.adobe.xmp'), [0, 0, 0, 0, 0], xmpOut(op)) });
+          else if (r.src === 'chunk') list = swap(list, r.c, op.kind === 'set' ? pngTextChunk(r.key, op.value) : null);
+          else if (r.src === 'tail') tl = EMPTY;
+          else if (op.kind === 'add' && /^png:/.test(op.key)) list = put(list, none, pngTextChunk(op.key.slice(4), op.value), beforeData);
+          if (t) { var tb = writeTiff(t); list = put(list, where('type', 'eXIf'), tb && { type: 'eXIf', d: tb }, beforeData); }
           return cat.apply(null, [PNG_SIG].concat(list.map(function (c) { return pngChunk(c.type, c.d); }), [tl]));
         }
       };
@@ -499,16 +504,11 @@
     return {
       label: 'WebP image', groups: groups, notes: vp8x ? [] : ['This is a simple WebP file: it has no room for metadata, so there is nothing to add.'], adds: vp8x ? EXIF_ADD : [],
       apply: function (op) {
-        var list = chunks.slice(), t = tiff ? cloneTiff(tiff) : null, r = op.ref || {}, exif = false;
-        if (op.kind === 'clean') { list = list.filter(function (c) { return c.type !== 'XMP ' && (op.keepIcc || c.type !== 'ICCP'); }); if (t) { exifApply(t, op); exif = true; } }
-        else if (touchesExif(op)) { t = t || emptyTiff(); exifApply(t, op); exif = true; }
-        else if (r.src === 'chunk') list = list.filter(function (c) { return c !== r.c; });
-        else if (r.src === 'xmp') list = list.map(function (c) { return c !== r.c ? c : { type: 'XMP ', d: xmpOut(op) }; });
-        if (exif) {
-          var tb = writeTiff(t), i = list.findIndex(function (c) { return c.type === 'EXIF'; }), nc = tb && { type: 'EXIF', d: tb };
-          if (i >= 0) { if (nc) list[i] = nc; else list.splice(i, 1); }
-          else if (nc) { var x = list.findIndex(function (c) { return c.type === 'XMP '; }); list.splice(x < 0 ? list.length : x, 0, nc); }
-        }
+        var list = chunks, r = op.ref || {}, t = exifAfter(tiff, op);
+        if (op.kind === 'clean') list = list.filter(function (c) { return c.type !== 'XMP ' && (op.keepIcc || c.type !== 'ICCP'); });
+        else if (r.src === 'chunk') list = swap(list, r.c, null);
+        else if (r.src === 'xmp') list = swap(list, r.c, { type: 'XMP ', d: xmpOut(op) });
+        if (t) { var tb = writeTiff(t); list = put(list, where('type', 'EXIF'), tb && { type: 'EXIF', d: tb }, where('type', 'XMP ')); }
         var has = function (ty) { return list.some(function (c) { return c.type === ty; }); };
         list = list.map(function (c) {
           if (c.type !== 'VP8X') return c;
@@ -545,7 +545,7 @@
       if (k.ext === 0xFF) {
         var app = lat(k.raw, 3, 14);
         if (app === 'XMP DataXMP') { var x = lat(k.raw), a = x.indexOf('<?xpacket begin'), z = x.indexOf('<?xpacket end'); groups.push(grp('XMP', xmpRows(text(latBytes(x.slice(a < 0 ? 0 : a, z < 0 ? x.length : z)))), { src: 'block', k: k })); }
-        if (app === 'ICCRGBG1012') groups.push(grp('Color profile', [rw('Color profile', iccInfo(gifData(k.raw, 14)))], { src: 'block', k: k, icc: true }, 'Keeps colors accurate'));
+        if (app === 'ICCRGBG1012') groups.push(grp('Color profile', [rw('Color profile', iccInfo(gifData(k.raw, 14)))], { src: 'block', k: k }, 'Keeps colors accurate'));
       }
     });
     if (coms.length) groups.unshift(grp('Comment', coms));
@@ -556,9 +556,9 @@
         var list = blocks.slice(), tl = tail, r = op.ref || {};
         var isMeta = function (k) { return k.ext === 0xFE || (k.ext === 0xFF && lat(k.raw, 3, 14) === 'XMP DataXMP') || (k.ext === 0xFF && !op.keepIcc && lat(k.raw, 3, 14) === 'ICCRGBG1012'); };
         if (op.kind === 'clean') { list = list.filter(function (k) { return !isMeta(k); }); tl = EMPTY; }
-        else if (r.src === 'block') list = list.map(function (k) { return k !== r.k ? k : op.kind === 'set' && op.value ? gifComment(op.value) : null; }).filter(Boolean);
+        else if (r.src === 'block') list = swap(list, r.k, op.kind === 'set' ? gifComment(op.value) : null);
         else if (r.src === 'tail') tl = EMPTY;
-        else if (op.kind === 'add') { var i = list.findIndex(function (k) { return k.ext == null; }); list.splice(i < 0 ? list.length : i, 0, gifComment(op.value)); }
+        else if (op.kind === 'add') list = put(list, none, gifComment(op.value), function (k) { return k.ext == null; });
         return cat.apply(null, [head].concat(list.map(function (k) { return k.raw; }), [[0x3B], tl]));
       }
     };
@@ -661,7 +661,7 @@
     return { a: i, z: z };
   }
   function pdfFilter(d) { var f = dget(d, 'Filter'); return !f ? '' : /^\[?\s*\/FlateDecode\s*\]?$/.test(f.raw) ? 'flate' : 'other'; }
-  function pdfData(b, d, r) { var f = pdfFilter(d), x = b.subarray(r.a, r.z); return f === '' ? Promise.resolve(x) : f === 'flate' ? inflate(x) : Promise.reject(new Error('unsupported filter')); }
+  function pdfData(b, d, r) { var f = pdfFilter(d), x = b.subarray(r.a, r.z); return f === '' ? Promise.resolve(x) : f === 'flate' ? CK.inflate(x, 'deflate') : Promise.reject(new Error('unsupported filter')); }
   // A zlib stream of exactly n bytes that inflates to spaces: replaces compressed XMP without moving any offsets
   function zlibSpaces(n) {
     var parts = [[0x78, 0x01]], left = n - 6, total = 0;
@@ -683,7 +683,7 @@
     if (prev >= 0 && s.substr(prev, 4) === 'xref') tr = { classic: true, d: pdfDict(s, s.indexOf('trailer', prev)) };
     else { var xo = objs.filter(function (o) { return o.at >= prev - 1 && o.at <= prev + 1; })[0]; if (xo) tr = { classic: false, d: pdfDict(s, xo.body) }; }
     if (!tr || !dget(tr.d, 'Root')) throw new Error('This PDF is damaged (its cross-reference table was not found)');
-    var enc = !!dget(tr.d, 'Encrypt'), ir = dget(tr.d, 'Info') || ((s.match(/\/Info\s+\d+\s+\d+\s+R/g) || []).pop() ? { raw: (s.match(/\/Info\s+\d+\s+\d+\s+R/g) || []).pop().slice(5) } : null);
+    var enc = !!dget(tr.d, 'Encrypt'), lastInfo = (s.match(/\/Info\s+\d+\s+\d+\s+R/g) || []).pop(), ir = dget(tr.d, 'Info') || (lastInfo ? { raw: lastInfo.slice(5) } : null);
     var im = ir && /(\d+)\s+(\d+)\s+R/.exec(ir.raw), num = im ? +im[1] : -1, gen = im ? +im[2] : 0;
     var copies = objs.filter(function (o) { return o.num === num && o.gen === gen && s.substr(skipWs(s, o.body), 2) === '<<'; }).map(function (o) { return pdfDict(s, o.body); });
     var metas = [], re = /\/Type\s*\/Metadata\b/g, m;
@@ -717,7 +717,7 @@
             if (/Date$/.test(e.key)) v = pdfDate(v);
             return rw(PDF_LABELS[e.key] || e.key, v, { src: 'info', key: e.key }, !!e.v.str && !/Date$/.test(e.key));
           });
-          if (rows.length) groups.push(grp('Document information', rows, { src: 'info', all: true }));
+          if (rows.length) groups.push(grp('Document information', rows, { src: 'info' }));
           var xr = [];
           xmps.forEach(function (x) { xr = xr.concat(x == null ? [rw('XMP', 'Stored in a way not read here')] : xmpRows(x)); });
           if (metas.length) groups.push(grp('XMP', xr, { src: 'xmp' }, 'Many PDF readers show these values first'));
@@ -726,24 +726,24 @@
           label: 'PDF document', groups: groups, notes: notes, adds: enc ? [] : PDF_ADD.map(function (k) { return { key: 'pdf:' + k, label: PDF_LABELS[k] }; }),
           apply: function (op) {
             if (enc) throw new Error('This PDF is encrypted: its metadata cannot be changed here');
-            var out = new Uint8Array(b), r = op.ref || {}, list = entries.map(function (e) { return { key: e.key, raw: e.raw }; }), blankXmp = false, kept = true;
+            var out = new Uint8Array(b), r = op.ref || {}, list = entries.map(function (e) { return { key: e.key, raw: e.raw }; }), blankXmp = false;
             if (op.kind === 'clean' || (op.kind === 'group' && r.src === 'info')) list = [];
             if (op.kind === 'clean' || r.src === 'xmp') blankXmp = true;
             var key = op.kind === 'add' ? op.key.slice(4) : r.key;
             if (key && op.kind !== 'group') {
               list = list.filter(function (e) { return e.key !== key; });
-              if ((op.kind === 'set' || op.kind === 'add') && op.value) list.push({ key: key, raw: pdfLit(op.value) });
+              if (op.kind !== 'remove') list.push({ key: key, raw: pdfLit(op.value) });
             }
             // Earlier copies of the information are blanked, so old values do not stay readable in the file
             copies.forEach(function (d) { d.list.forEach(function (e) {
               if (!e.v.str) return;
               for (var i = e.v.a + 1; i < e.v.z - 1; i++) out[i] = e.v.hex ? ((i - e.v.a) & 1 ? 0x32 : 0x30) : 0x20;
             }); });
+            // XMP in another compression stays, and so still shows in the list after the change
             if (blankXmp) metas.forEach(function (x) {
               var f = pdfFilter(x.d), n = x.r.z - x.r.a, z = f === 'flate' ? zlibSpaces(n) : f === '' ? new Uint8Array(n).fill(32) : null;
-              if (z) out.set(z, x.r.a); else kept = false;
+              if (z) out.set(z, x.r.a);
             });
-            if (!kept) notes.push('An XMP block uses a compression this tool cannot rewrite, so it was left as it was.');
             var size = Math.max(+(dget(tr.d, 'Size') || { raw: 0 }).raw || 0, num + 1), n = num < 0 ? size : num, g = num < 0 ? 0 : gen;
             if (num < 0) size++;
             var root = dget(tr.d, 'Root').raw, id = dget(tr.d, 'ID'), off = out.length + 1;
@@ -783,7 +783,7 @@
   }
   function zipEntry(en) {
     if (en.flags & 1) return Promise.reject(new Error('Encrypted files are not supported'));
-    return en.method === 0 ? Promise.resolve(en.data) : en.method === 8 ? inflate(en.data, 'deflate-raw') : Promise.reject(new Error('Unsupported ZIP compression'));
+    return en.method === 0 ? Promise.resolve(en.data) : en.method === 8 ? CK.inflate(en.data, 'deflate-raw') : Promise.reject(new Error('Unsupported ZIP compression'));
   }
   function writeZip(z, changed) { // changed: name -> new bytes (stored uncompressed)
     var parts = [], cds = [], off = 0;
@@ -880,7 +880,7 @@
           if (op.kind === 'clean') parts.forEach(function (p) { nx[p.path] = cleanPart(p, X[p.path]); });
           else if (op.kind === 'group') nx[r.part] = cleanPart(P(r.part), X[r.part], true);
           else if (r.src === 'custom') nx[r.part] = X[r.part].replace(new RegExp('<property\\b[^>]*\\bname="' + qre(r.name) + '"[\\s\\S]*?</property>'), '');
-          else if (r.src === 'leaf') nx[r.part] = setLeaf(X[r.part], r.name, r.idx, op.kind === 'set' && op.value ? op.value : null);
+          else if (r.src === 'leaf') nx[r.part] = setLeaf(X[r.part], r.name, r.idx, op.kind === 'set' ? op.value : null);
           else if (op.kind === 'add') {
             var k = op.key.split('|'), p = P(k[0]), xml = cur(k[0]);
             if (leafRe(k[1]).test(xml)) nx[k[0]] = setLeaf(xml, k[1], 0, op.value);
@@ -906,13 +906,13 @@
   function ssBytes(n) { return [n >> 21 & 127, n >> 14 & 127, n >> 7 & 127, n & 127]; }
   function id3Str(b, e) {
     var s = e === 0 ? lat(b) : e === 3 ? text(b) : e === 1 ? (b[0] === 0xFE && b[1] === 0xFF ? utf16(b.subarray(2), false) : utf16(b, true)) : utf16(b, false);
-    return s.replace(/\0+$/, '').replace(/\0﻿?/g, '; ');
+    return s.replace(/\0+$/, '').replace(/\0\uFEFF?/g, '; ');
   }
   function id3End(d, from, e) { // end of a terminated string, and where the next part starts
     if (e === 1 || e === 2) { for (var i = from; i + 1 < d.length; i += 2) if (!d[i] && !d[i + 1]) return [i, i + 2]; return [d.length, d.length]; }
     var z = d.indexOf(0, from); return z < 0 ? [d.length, d.length] : [z, z + 1];
   }
-  function id3Row(f, ver) {
+  function id3Row(f) {
     var id = f.id, d = f.d, e = d[0], lab = ID3_LABELS[id] || 'Frame ' + id, val, edit = false, q;
     if (id === 'TXXX') { q = id3End(d, 1, e); lab = 'Custom: ' + id3Str(d.subarray(1, q[0]), e); val = id3Str(d.subarray(q[1]), e); }
     else if (id === 'WXXX') { q = id3End(d, 1, e); lab = 'Link: ' + id3Str(d.subarray(1, q[0]), e); val = lat(d, q[1]); }
@@ -943,7 +943,7 @@
           frames.push({ id: id, flags: b.subarray(p + 8, p + 10), d: b.subarray(p + 10, p + 10 + n) }); p += 10 + n;
         }
       } else notes.push('This ID3 tag uses an older or unsynchronised layout that is not read here; it can still be removed.');
-      groups.push(grp('ID3 tag (version 2.' + ver + ')', frames.map(function (f) { return id3Row(f, ver); }), { src: 'v2' }));
+      groups.push(grp('ID3 tag (version 2.' + ver + ')', frames.map(id3Row), { src: 'v2' }));
     }
     var v1 = b.length >= 128 && lat(b, b.length - 128, b.length - 125) === 'TAG' ? b.subarray(b.length - 128) : null;
     if (v1) {
@@ -959,7 +959,7 @@
         if (op.kind === 'clean') { tag = EMPTY; one = EMPTY; }
         else if (r.src === 'v2') tag = EMPTY;
         else if (r.src === 'v1') one = EMPTY;
-        else if (r.src === 'frame') { fr = fr.map(function (f) { return f !== r.f ? f : op.kind === 'set' && op.value ? id3Frame(f.id, op.value, V) : null; }).filter(Boolean); rebuild = true; }
+        else if (r.src === 'frame') { fr = swap(fr, r.f, op.kind === 'set' ? id3Frame(r.f.id, op.value, V) : null); rebuild = true; }
         else if (op.kind === 'add') { var id = op.key.slice(4); fr = fr.filter(function (f) { return f.id !== id; }); fr.push(id3Frame(id, op.value, V)); rebuild = true; }
         if (rebuild) {
           var body = cat.apply(null, fr.map(function (f) { return cat(latBytes(f.id), V === 4 ? ssBytes(f.d.length) : w32(f.d.length), f.flags, f.d); }));
@@ -991,7 +991,6 @@
   var I_TAG = '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>';
   var I_X = '<path d="M6 6l12 12M18 6 6 18"/>';
   var I_SWEEP = '<path d="M4 20h16M7 16l3-9 4 1.5-3 9M12 6.5l1-3.5 3 1-1 3.5"/>';
-  var IMAGE_LABELS = /image$/;
   var INTRO = 'Drop a photo, PDF, Office document or MP3 to see its hidden metadata (camera, GPS location, author, software), edit it or remove it.';
 
   CK.registerTool('metadata', function (root, ctx) {
@@ -1048,7 +1047,7 @@
     function showDrop() {
       drop.innerHTML = '';
       if (thumbUrl) { URL.revokeObjectURL(thumbUrl); thumbUrl = null; }
-      if (cur && meta && IMAGE_LABELS.test(meta.label)) {
+      if (cur && meta && / image$/.test(meta.label)) {
         thumbUrl = URL.createObjectURL(new Blob([cur]));
         drop.appendChild(el('img', { class: 'mt-thumb', alt: '', src: thumbUrl }));
       } else drop.appendChild(el('span', { html: iconSvg(cur ? CK.ui.IC.file : I_UPLOAD, 26) }));

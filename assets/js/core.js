@@ -71,6 +71,10 @@ var CK = (function () {
     for (i = 0; i < parts.length; i++) { o.set(parts[i], off); off += parts[i].length; }
     return o;
   }
+  // Bytes as a string of one character per byte (Latin-1), built in chunks so large files do not overflow the stack
+  function latin1(b) { var s = ''; for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return s; }
+  // Decompresses 'gzip', 'deflate' (zlib) or 'deflate-raw' bytes; a promise of the bytes
+  function inflate(b, fmt) { return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer().then(function (x) { return new Uint8Array(x); }); }
   // Run slow work after a short delay so the button spinner paints first; returns a promise of its result
   function later(fn) { return new Promise(function (res, rej) { setTimeout(function () { try { res(fn()); } catch (e) { rej(e); } }, 20); }); }
   // Text in a chosen format ('hex' | 'base64' | UTF-8 otherwise) -> bytes
@@ -595,7 +599,7 @@ var CK = (function () {
     toast: toast, copy: copy, paste: paste, download: download, fmtSize: fmtSize, openSandboxed: openSandboxed,
     el: el, iconSvg: iconSvg, flashVerify: flashVerify, clearVerify: clearVerify, attachStrength: attachStrength,
     share: share, sharedState: sharedState, rememberSettings: rememberSettings, toHex: toHex, hexToBytes: hexToBytes, b64: b64, unb64: unb64, b64u: b64u, b64uEnc: b64uEnc, b64uDec: b64uDec,
-    pem: pem, unpem: unpem, cat: cat, later: later, textBytes: textBytes, detectFmt: detectFmt, fmtByteLen: fmtByteLen, fmtLabel: fmtLabel,
+    pem: pem, unpem: unpem, cat: cat, latin1: latin1, inflate: inflate, later: later, textBytes: textBytes, detectFmt: detectFmt, fmtByteLen: fmtByteLen, fmtLabel: fmtLabel,
     rndBytes: rndBytes, randInt: randInt, randomSecret: randomSecret, ipStr: ipStr
   };
 })();

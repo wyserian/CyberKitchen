@@ -235,12 +235,11 @@
   ]);
   add('Other', 'bin', [['bin', 'Binary data', 'application/octet-stream', 'bin', function () { return true; }]]);
 
-  function latin1(b) { var s = ''; for (var i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return s; }
   var TEXT_SCAN = 8 << 20; // larger files are not checked for being text
   function asText(b, fatal) { return new TextDecoder('utf-8', { fatal: !!fatal }).decode(b); }
   // mime: what the source declared (a data URI or the dropped file); it settles plain text and unknown binary
   function detect(b, mime) {
-    var h = latin1(b.subarray(0, 4096)), tail = latin1(b.subarray(Math.max(0, b.length - 65536))), t = null;
+    var h = CK.latin1(b.subarray(0, 4096)), tail = CK.latin1(b.subarray(Math.max(0, b.length - 65536))), t = null;
     if (b.length <= TEXT_SCAN) { try { t = asText(b, true); } catch (e) { t = null; } }
     if (t != null && /[\x00-\x08\x0e-\x1a\x1c-\x1f\x7f]/.test(t)) t = null; // control characters: binary
     for (var i = 0; i < TYPES.length; i++) {
@@ -510,7 +509,6 @@
       ctx.toast('Input rewritten as ' + label, 'success', { label: 'Undo', fn: undo });
     }
 
-    function inflate(b, fmt) { return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer(); }
     // Gzip, then Zlib, then raw Deflate: the first that decodes becomes the file shown
     function doInflate() {
       if (!bytes) return;
@@ -518,10 +516,10 @@
       var src = bytes, fmts = [['gzip', 'Gzip'], ['deflate', 'Zlib'], ['deflate-raw', 'Deflate']], undo = snapshot();
       return (function next(i) {
         if (i === fmts.length) { ctx.toast('This is not Gzip, Zlib or Deflate data', 'error'); return; }
-        return inflate(src, fmts[i][0]).then(function (buf) {
+        return CK.inflate(src, fmts[i][0]).then(function (out) {
           if (bytes !== src) return; // the input changed meanwhile
-          useBytes(new Uint8Array(buf), nameInp.value.trim().replace(/\.(tgz|gz|gzip|z|zz|zlib|deflate)$/i, function (x) { return /tgz/i.test(x) ? '.tar' : ''; }), '');
-          ctx.toast(fmts[i][1] + ': ' + CK.fmtSize(src.length) + ' decompressed to ' + CK.fmtSize(buf.byteLength), 'success', { label: 'Undo', fn: undo });
+          useBytes(out, nameInp.value.trim().replace(/\.(tgz|gz|gzip|z|zz|zlib|deflate)$/i, function (x) { return /tgz/i.test(x) ? '.tar' : ''; }), '');
+          ctx.toast(fmts[i][1] + ': ' + CK.fmtSize(src.length) + ' decompressed to ' + CK.fmtSize(out.length), 'success', { label: 'Undo', fn: undo });
         }, function () { return next(i + 1); });
       })(0);
     }
